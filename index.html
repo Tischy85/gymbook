@@ -527,8 +527,8 @@
 <div id="stats-page" style="display:none">
   <div class="header">
     <div class="header-left">
-      <h1><span>Gym</span><span>Book</span></h1>
-      <p>Statistiken</p>
+      <p class="header-eyebrow" id="stats-date"></p>
+      <h1 class="large-title">Statistik</h1>
     </div>
     <div class="header-right">
       <button class="menu-btn" onclick="toggleMenu()">⋯</button>
@@ -541,11 +541,11 @@
 <div id="exercises-page" style="display:none">
   <div class="header">
     <div class="header-left">
-      <h1><span>Gym</span><span>Book</span></h1>
-      <p id="exercises-count">Übungen</p>
+      <p class="header-eyebrow" id="exercises-count">Übungen</p>
+      <h1 class="large-title">Übungen</h1>
     </div>
     <div class="header-right">
-      <button class="menu-btn" onclick="toggleMenu()">⋯</button>
+      <button class="menu-btn" onclick="toggleMenu()" aria-label="Menü">⋯</button>
     </div>
   </div>
   <div style="padding:10px 20px 0;display:flex;gap:8px" id="exercises-search-wrap">
@@ -4862,7 +4862,7 @@ function renderExercisesInner() {
 
   // Zähler oben aktualisieren
   const countEl = document.getElementById('exercises-count');
-  if (countEl) countEl.textContent = `${exercisesToShow.length} / ${totalCount} Übungen`;
+  if (countEl) countEl.textContent = exercisesToShow.length === totalCount ? `${totalCount} Übungen` : `${exercisesToShow.length} von ${totalCount} Übungen`;
 
   const html = exercisesToShow.map(ex => {
     const best = getPersonalRecordById(ex.id, ex.name);
@@ -4874,13 +4874,13 @@ function renderExercisesInner() {
     return `
       <div class="ex-list-row" onclick="showExerciseDetail(${jsArg(ex.id)}, ${jsArg(ex.name)})">
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:500;color:var(--text)">${esc(ex.name)}</div>
-          <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);margin-top:3px">
-            ${inDays.length ? inDays.map(d => esc(d.dayType)).join(' · ') : 'Nicht im aktuellen Plan'}
+          <div style="font-size:16px;font-weight:600;color:var(--text)">${esc(ex.name)}</div>
+          <div style="font-size:13px;color:var(--muted2);margin-top:3px">
+            ${inDays.length ? inDays.map(d => esc(prettyType(d.dayType))).join(', ') : 'Nicht im aktuellen Plan'}
           </div>
         </div>
         <div style="text-align:right;flex-shrink:0">
-          ${bestDisplay ? `<div style="font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:500">${num(bestDisplay.value)} ${bestDisplay.unit}</div><div style="font-family:var(--mono);font-size:12px;color:var(--muted2);margin-top:2px">Bestleistung</div>` : `<div style="font-family:var(--mono);font-size:13px;color:var(--muted2)">—</div>`}
+          ${bestDisplay ? `<div style="font-family:var(--display);font-size:18px;color:var(--accent);font-weight:700">${num(bestDisplay.value)} ${bestDisplay.unit}</div><div style="font-family:var(--mono);font-size:12px;color:var(--muted2);margin-top:2px">Bestleistung</div>` : `<div style="font-family:var(--mono);font-size:13px;color:var(--muted2)">—</div>`}
         </div>
         <svg class="ex-chevron" style="width:16px;height:16px;margin-left:8px;flex-shrink:0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </div>
@@ -4932,12 +4932,12 @@ function showExerciseDetail(exerciseId, exerciseName) {
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0">
       <div style="background:var(--bg3);border-radius:8px;padding:12px;text-align:center">
-        <div style="font-family:var(--sans);font-size:24px;font-weight:700;color:var(--accent)">${bestDisplay ? num(bestDisplay.value) : '—'}</div>
-        <div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em">Bestleistung (${bestDisplay ? bestDisplay.unit : 'kg'})</div>
+        <div style="font-family:var(--display);font-size:26px;font-weight:700;color:var(--accent)">${bestDisplay ? num(bestDisplay.value) : '—'}</div>
+        <div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:3px">Bestleistung (${bestDisplay ? bestDisplay.unit : 'kg'})</div>
       </div>
       <div style="background:var(--bg3);border-radius:8px;padding:12px;text-align:center">
-        <div style="font-family:var(--sans);font-size:24px;font-weight:700;color:var(--accent)">${lastDisplay ? num(lastDisplay.value) : '—'}</div>
-        <div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em">Zuletzt (${lastDisplay ? lastDisplay.unit : 'kg'})</div>
+        <div style="font-family:var(--display);font-size:26px;font-weight:700;color:var(--accent)">${lastDisplay ? num(lastDisplay.value) : '—'}</div>
+        <div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:3px">Zuletzt (${lastDisplay ? lastDisplay.unit : 'kg'})</div>
       </div>
       ${bestE1 > 0 ? `
       <div style="grid-column:1/-1;background:var(--bg3);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px">
@@ -4946,7 +4946,7 @@ function showExerciseDetail(exerciseId, exerciseName) {
           <div style="font-size:12px;color:var(--muted);margin-top:2px">Macht Sätze mit unterschiedlichen Wdh. vergleichbar</div>
         </div>
         <div style="text-align:right;white-space:nowrap">
-          <div style="font-family:var(--sans);font-size:22px;font-weight:700;color:var(--accent)">${num(bestE1)} kg</div>
+          <div style="font-family:var(--display);font-size:22px;font-weight:700;color:var(--accent)">${num(bestE1)} kg</div>
           ${lastE1 > 0 ? `<div style="font-size:12px;color:var(--muted)">zuletzt ${num(lastE1)} kg</div>` : ''}
         </div>
       </div>` : ''}
@@ -4972,7 +4972,7 @@ function showExerciseDetail(exerciseId, exerciseName) {
 
     ${weights.length >= 2 ? `
     <div style="background:var(--bg3);border-radius:8px;padding:12px;margin-bottom:16px">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">Verlauf (letzte ${weights.length} Einheiten)</div>
+      <div style="font-size:13px;font-weight:600;color:var(--muted2);margin-bottom:10px">Verlauf (letzte ${weights.length} Einheiten)</div>
       <div style="display:flex;align-items:flex-end;gap:4px;height:40px">
         ${weights.map((w,i) => { const pct = Math.round((w/maxW)*100); const isLast = i === weights.length-1; return `<div style="flex:1;background:${isLast?'var(--accent)':'var(--bg4)'};border-radius:2px 2px 0 0;height:${pct}%;min-height:4px"></div>`; }).join('')}
       </div>
@@ -4980,10 +4980,10 @@ function showExerciseDetail(exerciseId, exerciseName) {
     ` : ''}
 
     <div style="margin-bottom:8px">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Kommt vor in</div>
+      <div style="font-size:13px;font-weight:600;color:var(--muted2);margin-bottom:8px">Kommt vor in</div>
       ${inDays.length ? inDays.map(d => `
         <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:0.5px solid var(--border)">
-          <span style="font-size:12px;color:var(--text)">${esc(d.dayType)}</span>
+          <span style="font-size:14px;color:var(--text)">${esc(prettyType(d.dayType))}</span>
           <span style="font-family:var(--mono);font-size:12px;color:var(--muted)">${esc(d.planName)}</span>
         </div>
       `).join('') : '<div style="font-family:var(--mono);font-size:13px;color:var(--muted)">Aktuell in keinem Plan enthalten</div>'}
@@ -5119,9 +5119,10 @@ function muscleSetsCardHtml() {
   if (!cats.some(c => now[c] || prev[c])) return '';
   const max = Math.max(1, ...cats.map(c => Math.max(now[c] || 0, prev[c] || 0)));
   const label = c => c === 'sonstige' ? 'Sonstige' : CATALOG[c].label;
-  return `<div style="background:var(--bg2);border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:var(--card-shadow)">
+  return `<h2 class="fit-section">Sätze pro Muskelgruppe</h2>
+  <div style="background:var(--bg2);border-radius:14px;padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
-      <div style="font-size:13px;font-weight:600;color:var(--muted2)">Sätze pro Muskelgruppe · diese Woche</div>
+      <div style="font-size:13px;font-weight:600;color:var(--muted2)">Diese Woche</div>
       <div style="font-size:12px;color:var(--muted2)">Vorwoche</div>
     </div>
     ${cats.map(c => `
@@ -5165,6 +5166,7 @@ function bwSparkline(history, w, h) {
 }
 
 function renderStatsInner() {
+  document.getElementById('stats-date').textContent = longDateLabel(todayStr());
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -5284,13 +5286,14 @@ function renderStatsInner() {
       const weights = bwHistory.map(e => e.weight);
       const trend = weights.length > 1 ? weights[weights.length-1] - weights[0] : 0;
       const trendColor = trend < 0 ? 'var(--green)' : trend > 0 ? '#e87f7f' : 'var(--muted)';
-      return `<div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px">
+      return `<h2 class="fit-section" style="margin-top:12px">Körpergewicht</h2>
+      <div style="background:var(--bg2);border-radius:14px;padding:14px;margin-bottom:12px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-          <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em">Körpergewicht</div>
+          <div style="font-size:13px;font-weight:600;color:var(--muted2)">Aktuell</div>
           <button onclick="showBWInput()" style="background:var(--bg3);border:0.5px solid var(--border2);color:var(--accent);font-family:var(--mono);font-size:12px;padding:4px 12px;border-radius:6px;cursor:pointer">+ Eintrag</button>
         </div>
         <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:10px">
-          <span style="font-family:var(--sans);font-size:28px;font-weight:700;color:var(--accent)">${num(weights[weights.length-1], 1)} kg</span>
+          <span style="font-family:var(--display);font-size:28px;font-weight:700;color:var(--text)">${num(weights[weights.length-1], 1)} kg</span>
           ${trend !== 0 ? `<span style="font-family:var(--mono);font-size:13px;color:${trendColor}">${trend > 0 ? '+' : ''}${num(trend, 1)} kg</span>` : ''}
         </div>
         ${bwSparkline(bwHistory, 280, 56)}
@@ -5299,14 +5302,16 @@ function renderStatsInner() {
           <span style="font-family:var(--mono);font-size:12px;color:var(--muted2)">${formatDate(bwHistory[bwHistory.length-1].date)}</span>
         </div>
       </div>`;
-    })() : `<div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between">
+    })() : `<h2 class="fit-section" style="margin-top:12px">Körpergewicht</h2>
+    <div style="background:var(--bg2);border-radius:14px;padding:14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between">
       <div style="font-family:var(--mono);font-size:12px;color:var(--muted)">Noch kein Körpergewicht eingetragen</div>
       <button onclick="showBWInput()" style="background:var(--bg3);border:0.5px solid var(--border2);color:var(--accent);font-family:var(--mono);font-size:12px;padding:4px 12px;border-radius:6px;cursor:pointer">+ Eintrag</button>
     </div>`}
 
     <!-- KALENDER -->
     <div style="margin-bottom:20px">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">${monthNames[month]} ${year} · ${completedKeys.length} Einheiten gesamt</div>
+      <h2 class="fit-section" style="margin-top:8px">${monthNames[month]} ${year}</h2>
+      <div style="font-size:13px;color:var(--muted);margin:-4px 2px 10px">${completedKeys.length} Einheiten gesamt</div>
       <div class="cal-legend" style="margin-bottom:10px">
         ${Object.entries(dayColors).map(([id,color]) => {
           const allDaysAcrossPlans = Object.values(PLAN_DEFS).flatMap(p => p.days);
@@ -5320,18 +5325,19 @@ function renderStatsInner() {
     </div>
 
     <!-- STATS KACHELN -->
+    <h2 class="fit-section">Gesamt</h2>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
-      <div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:8px;padding:12px;text-align:center">
-        <div style="font-family:var(--sans);font-size:24px;font-weight:700;color:var(--accent)">${completedKeys.length}</div>
-        <div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em">Einheiten</div>
+      <div style="background:var(--bg2);border-radius:14px;padding:12px;text-align:center">
+        <div style="font-family:var(--display);font-size:26px;font-weight:700;color:var(--accent)">${completedKeys.length}</div>
+        <div style="font-size:13px;font-weight:600;color:var(--muted);margin-top:3px">Einheiten</div>
       </div>
-      <div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:8px;padding:12px;text-align:center">
-        <div style="font-family:var(--sans);font-size:24px;font-weight:700;color:var(--accent)">${streak}</div>
-        <div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em">Wochen-Streak</div>
+      <div style="background:var(--bg2);border-radius:14px;padding:12px;text-align:center">
+        <div style="font-family:var(--display);font-size:26px;font-weight:700;color:var(--accent)">${streak}</div>
+        <div style="font-size:13px;font-weight:600;color:var(--muted);margin-top:3px">Wochen-Streak</div>
       </div>
-      <div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:8px;padding:12px;text-align:center">
-        <div style="font-family:var(--sans);font-size:24px;font-weight:700;color:var(--accent)">${Object.keys(bestLifts).length}</div>
-        <div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em">Übungen</div>
+      <div style="background:var(--bg2);border-radius:14px;padding:12px;text-align:center">
+        <div style="font-family:var(--display);font-size:26px;font-weight:700;color:var(--accent)">${Object.keys(bestLifts).length}</div>
+        <div style="font-size:13px;font-weight:600;color:var(--muted);margin-top:3px">Übungen</div>
       </div>
     </div>
 
@@ -5354,8 +5360,8 @@ function renderStatsInner() {
       if (!rows.length) return '';
       const maxD = Math.max(...rows.map(r => r.count), 1);
       const dayColors = DAY_COLOR_MAP;
-      return `<div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px">
-        <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">Einheiten pro Tag</div>
+      return `<h2 class="fit-section">Einheiten pro Tag</h2>
+      <div style="background:var(--bg2);border-radius:14px;padding:14px;margin-bottom:12px">
         ${rows.map(({id, count, def}) => `
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
             <span style="font-family:var(--mono);font-size:12px;color:var(--muted);width:80px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(def ? def.type : id.toUpperCase())}</span>
@@ -5370,8 +5376,8 @@ function renderStatsInner() {
 
     <!-- VOLUMEN -->
     ${volumeEntries.length >= 2 ? `
-    <div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">Trainingsvolumen</div>
+    <h2 class="fit-section">Trainingsvolumen</h2>
+    <div style="background:var(--bg2);border-radius:14px;padding:14px;margin-bottom:12px">
       <div style="display:flex;align-items:flex-end;gap:4px;height:48px">
         ${volumeEntries.map(([date,vol],i) => { const pct=Math.round((vol/maxVolume)*100); const isLast=i===volumeEntries.length-1; return `<div style="flex:1;background:${isLast?'var(--accent)':'var(--bg4)'};border-radius:2px 2px 0 0;height:${pct}%;min-height:4px" title="${num(Math.round(vol))} kg"></div>`; }).join('')}
       </div>
@@ -5384,9 +5390,9 @@ function renderStatsInner() {
     <!-- GEWICHTSENTWICKLUNG -->
     ${progressExercises.length > 0 ? `
     <div style="margin-bottom:12px">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">Gewichtsentwicklung</div>
+      <h2 class="fit-section">Gewichtsentwicklung</h2>
       ${progressExercises.map(ex => `
-        <div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+        <div style="background:var(--bg2);border-radius:14px;padding:12px;margin-bottom:8px">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
             <span style="font-size:12px;font-weight:500;color:var(--text)">${esc(ex.name)}</span>
             <span style="font-family:var(--mono);font-size:13px;color:${ex.diff>0?'var(--accent)':'var(--muted)'}">${ex.diff>0?'+':''}${num(ex.diff)} kg</span>
@@ -5404,8 +5410,8 @@ function renderStatsInner() {
 
     <!-- BESTLEISTUNGEN -->
     ${Object.keys(bestLifts).length > 0 ? `
-    <div style="background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">🏆 Bestleistungen</div>
+    <h2 class="fit-section">Bestleistungen</h2>
+    <div style="background:var(--bg2);border-radius:14px;padding:14px;margin-bottom:16px">
       ${Object.entries(bestLifts).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([name,weight])=>`
         <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid var(--border)">
           <span style="font-size:12px;color:var(--text)">${esc(name)}</span>
@@ -5416,7 +5422,7 @@ function renderStatsInner() {
 
     <!-- VERLAUF mit Suche -->
     <div>
-      <div style="font-family:var(--mono);font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px">Verlauf</div>
+      <h2 class="fit-section">Verlauf</h2>
       <input type="text" placeholder="Übung suchen…" value="${esc(statsSearchTerm)}"
         oninput="statsSearchTerm=this.value;updateStatsHistory()"
         style="background:var(--field);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:16px;padding:10px 12px;border-radius:6px;width:100%;outline:none;box-sizing:border-box;margin-bottom:12px">
@@ -5486,9 +5492,13 @@ function longDateLabel(dateStr) {
 }
 
 // Plan-Bezeichnung lesbar für Fließtext: "BEINE + CORE" → "Beine + Core"
+function prettyType(type) {
+  return String(type).toLowerCase().replace(/(^|[\s\-+\/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+}
+
 function dayTypeLabel(dayId) {
   const day = Object.values(PLAN_DEFS).flatMap(p => p.days).find(d => d.id === dayId);
-  return (day ? day.type : dayId).toLowerCase().replace(/(^|[\s\-+\/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  return prettyType(day ? day.type : dayId);
 }
 
 // Abgeschlossene Einheiten der letzten 12 Kalenderwochen (Mo–So), älteste zuerst
