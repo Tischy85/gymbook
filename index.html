@@ -100,13 +100,13 @@
   .sets-header span:nth-child(2) { text-align: left; }
   .set-row { display: grid; grid-template-columns: 22px 1fr 42px 1fr 42px 36px; gap: 6px; align-items: center; margin-bottom: 8px; }
   .set-num { font-family: var(--mono); font-size: 12px; color: var(--muted2); text-align: center; }
-  .set-input { background: var(--field); border: 1.5px solid transparent; color: var(--text); font-family: var(--mono); font-size: 17px; font-weight: 600; padding: 10px 8px; border-radius: 10px; width: 100%; outline: none; transition: border-color 0.15s, box-shadow 0.15s; text-align: center; }
+  .set-input { background: var(--field); border: 1.5px solid transparent; color: var(--text); font-family: var(--display); font-size: 18px; font-weight: 700; padding: 10px 8px; border-radius: 10px; width: 100%; outline: none; transition: border-color 0.15s, box-shadow 0.15s; text-align: center; }
   .set-input:focus { border-color: var(--accent); }
   .set-input::placeholder { color: var(--muted2); font-weight: 400; }
   .set-input.done { color: var(--muted2); }
   /* Abhaken: runder Kreis, grün wenn erledigt */
   .check-btn { width: 34px; height: 34px; margin: auto; background: none; border: 2px solid var(--bg4); border-radius: 50%; cursor: pointer; color: transparent; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
-  .check-btn.checked { background: var(--green); border-color: var(--green); color: #fff; }
+  .check-btn.checked { background: var(--exercise); border-color: var(--exercise); color: #000; }
   .ex-note { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 10px; padding: 8px 10px; background: var(--bg3); border-radius: 10px; border-left: 3px solid var(--border2); line-height: 1.6; }
   .ex-note.warning { border-left-color: var(--legs); color: #b8845a; }
 
@@ -161,11 +161,11 @@
   #timer-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   #timer-label { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0; text-transform: none; }
   #timer-header button { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; padding: 0; }
-  #timer-ring-wrap { position: relative; width: 120px; height: 120px; margin: 0 auto 10px; }
-  #timer-svg { width: 120px; height: 120px; transform: rotate(-90deg); }
-  #timer-track { fill: none; stroke: var(--bg4); stroke-width: 6; }
-  #timer-progress { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
-  #timer-time { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--sans); font-size: 40px; font-weight: 700; color: var(--text); letter-spacing: -1px; }
+  #timer-ring-wrap { position: relative; width: 168px; height: 168px; margin: 4px auto 14px; }
+  #timer-svg { width: 168px; height: 168px; transform: rotate(-90deg); }
+  #timer-track { fill: none; stroke: var(--accent); stroke-opacity: 0.22; stroke-width: 10; }
+  #timer-progress { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
+  #timer-time { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 48px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
   #timer-rir { margin-bottom: 12px; text-align: center; }
   .rir-label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .rir-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -186,15 +186,15 @@
   #timer-next-label { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   #timer-next-inputs { display: flex; gap: 10px; justify-content: center; }
   #timer-next-inputs > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  #timer-next-inputs input { background: var(--field); border: 1.5px solid transparent; color: var(--text); font-family: var(--mono); font-size: 18px; padding: 10px 8px; border-radius: 8px; width: 80px; text-align: center; outline: none; }
+  #timer-next-inputs input { background: var(--field); border: 1.5px solid transparent; color: var(--text); font-family: var(--display); font-weight: 700; font-size: 20px; padding: 10px 8px; border-radius: 8px; width: 80px; text-align: center; outline: none; }
   #timer-next-inputs input:focus { border-color: var(--accent); }
   #timer-adjust { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
   #timer-adjust button { background: var(--bg3); border: none; color: var(--text); font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 12px 0; border-radius: 10px; cursor: pointer; transition: all 0.15s; text-align: center; }
   #timer-adjust button:hover { color: var(--accent); }
   #timer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #timer-pause-btn { background: var(--accent); color: var(--on-accent); border: none; font-family: var(--mono); font-size: 16px; font-weight: 600; padding: 15px; border-radius: 12px; cursor: pointer; transition: background 0.15s; }
+  #timer-pause-btn { background: var(--accent); color: var(--on-accent); border: none; font-family: var(--mono); font-size: 16px; font-weight: 600; padding: 15px; border-radius: 999px; cursor: pointer; transition: background 0.15s; }
   #timer-pause-btn:hover { background: var(--accent3); }
-  #timer-skip-btn { background: var(--bg3); border: none; color: var(--text); font-family: var(--mono); font-size: 13px; font-weight: 600; padding: 15px; border-radius: 10px; cursor: pointer; transition: all 0.15s; }
+  #timer-skip-btn { background: var(--bg3); border: none; color: var(--text); font-family: var(--mono); font-size: 15px; font-weight: 600; padding: 15px; border-radius: 999px; cursor: pointer; transition: all 0.15s; }
 
   .training-end { font-family: var(--mono); font-size: 12px; color: var(--accent); letter-spacing: 0.03em; margin-left: auto; white-space: nowrap; }
   @keyframes prPop { 0%{opacity:0;transform:translateX(-50%) scale(0.8)} 100%{opacity:1;transform:translateX(-50%) scale(1)} }
@@ -212,7 +212,7 @@
 
   /* Gewichtsvorschlag – die Zahl, die beim Rangehen zählt */
   .sugg-block { text-align: right; flex-shrink: 0; margin-left: 4px; }
-  .sugg-value { font-family: var(--mono); font-size: 17px; font-weight: 500; line-height: 1.1; }
+  .sugg-value { font-family: var(--display); font-size: 20px; font-weight: 700; line-height: 1.1; }
   .sugg-unit { font-family: var(--mono); font-size: 12px; color: var(--muted2); margin-top: 1px; }
 
   /* Muskelgruppe/Pause: aus dem Kopf in die aufgeklappte Ansicht verschoben */
@@ -342,11 +342,10 @@
   .nav::-webkit-scrollbar { display: none; }
   .nav-btn { background: var(--bg2); border: none; color: var(--text); font-family: var(--mono); font-size: 14px; font-weight: 600; padding: 8px 15px; border-radius: 20px; cursor: pointer; transition: all 0.15s; white-space: nowrap; letter-spacing: 0.02em; box-shadow: var(--card-shadow); }
   .nav-btn:hover { color: var(--text); }
-  .nav-btn.active-upper, .nav-btn.active-push, .nav-btn.active-pull, .nav-btn.active-legs { color: #fff; }
-  .nav-btn.active-upper { background: var(--upper); }
-  .nav-btn.active-push  { background: var(--push); }
-  .nav-btn.active-pull  { background: var(--pull); }
-  .nav-btn.active-legs  { background: var(--legs); }
+  /* Gewählter Tag wie ein Filter-Chip in Fitness: weiß mit schwarzer Schrift.
+     Die Tagesfarben bleiben nur als Punkt – als Fläche waren sie untereinander
+     nicht sicher unterscheidbar. */
+  .nav-btn.active { background: var(--text); color: #000; }
 
   /* PLAN SWITCHER */
   /* Plan-Auswahl: ein Knopf statt einer Leiste, die mit jedem Plan enger wird */
@@ -405,7 +404,7 @@
   @keyframes ring-in { from { stroke-dashoffset: var(--c); } }
   @media (prefers-reduced-motion: reduce) { .rings.intro .ring-arc { animation: none; } }
   .home-next-day { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 3px; }
-  .home-start-btn { display: block; width: 100%; background: var(--accent); color: var(--on-accent); border: none; font-family: var(--mono); font-size: 16px; font-weight: 600; padding: 14px; border-radius: 12px; cursor: pointer; margin-top: 14px; transition: background 0.15s; }
+  .home-start-btn { display: block; width: 100%; background: var(--accent); color: var(--on-accent); border: none; font-family: var(--mono); font-size: 16px; font-weight: 600; padding: 14px; border-radius: 999px; cursor: pointer; margin-top: 14px; transition: background 0.15s; }
   .home-start-btn:hover { background: var(--accent3); }
   .home-last-ex { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 0.5px solid var(--border); font-size: 12px; }
   .home-last-ex:last-child { border-bottom: none; }
@@ -481,12 +480,12 @@
 <div id="training-page" style="display:none">
   <div class="header">
   <div class="header-left">
-    <h1><span>Gym</span><span>Book</span></h1>
-    <p id="today-date">— — —</p>
+    <p class="header-eyebrow" id="today-date">— — —</p>
+    <h1 class="large-title" id="training-title">Training</h1>
   </div>
   <div class="header-right">
     <button class="edit-plan-btn-new" id="edit-plan-btn" onclick="toggleEditMode()">✏ Plan</button>
-    <button class="menu-btn" onclick="toggleMenu()">⋯</button>
+    <button class="menu-btn" onclick="toggleMenu()" aria-label="Menü">⋯</button>
   </div>
 </div>
 
@@ -3212,12 +3211,10 @@ function renderNav() {
   nav.innerHTML = DAYS.map((d,i) => {
     const isHex = typeof d.color === 'string' && d.color.startsWith('#');
     const active = i === currentDay;
-    const btnClass = !isHex && active ? `nav-btn active-${d.color}` : 'nav-btn';
-    const btnStyle = isHex && active ? `border-color:${d.color};color:${d.color};background:${d.color}22` : '';
     const dotClass = isHex ? 'dot' : `dot dot-${d.color}`;
     const dotStyle = isHex ? `background:${d.color}` : '';
     return `
-      <button class="${btnClass}" style="${btnStyle}" onclick="switchDay(${i})">
+      <button class="nav-btn${active ? ' active' : ''}" aria-pressed="${active}" onclick="switchDay(${i})">
         <span class="${dotClass}" style="${dotStyle}"></span>${esc(d.type)}
       </button>
     `;
@@ -3256,7 +3253,8 @@ function renderDayInner() {
   // Kopfzeile zeigt den gewählten Trainingstag + das echte Datum. Der früher
   // fest hinterlegte Wochentag (day.label) wäre bei Rotation irreführend –
   // "Montag" stünde dann auch an einem Dienstag.
-  document.getElementById('today-date').textContent = `${day.type} · ${formatDate(date)}`;
+  document.getElementById('today-date').textContent = longDateLabel(date) + (isBackEntry ? ', nachgetragen' : '');
+  document.getElementById('training-title').textContent = dayTypeLabel(day.id);
 
   // Week stats
   // Montag der laufenden Woche. Vorher: getDate() - getDay() + 1 – das sprang
@@ -5479,6 +5477,14 @@ let homeIntroShown = false;              // Ringe füllen sich nur beim ersten �
 
 const shortDate = d => `${d.getDate()}.${d.getMonth() + 1}.`;
 
+// Datumszeile über großen Titeln, wie in der Fitness-App: "Samstag, 14. Nov."
+// (Großschreibung übernimmt das CSS)
+function longDateLabel(dateStr) {
+  const d = parseLocalDate(dateStr);
+  const weekdays = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  return `${weekdays[d.getDay()]}, ${d.getDate()}. ${MONTHS_SHORT[d.getMonth()]}${d.getMonth() === 4 ? '' : '.'}`;
+}
+
 // Plan-Bezeichnung lesbar für Fließtext: "BEINE + CORE" → "Beine + Core"
 function dayTypeLabel(dayId) {
   const day = Object.values(PLAN_DEFS).flatMap(p => p.days).find(d => d.id === dayId);
@@ -5699,10 +5705,8 @@ function renderHome() {
 }
 
 function renderHomeInner() {
-  const now = new Date();
-  const weekdays = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 
-  document.getElementById('home-date').textContent = `${weekdays[now.getDay()]}, ${now.getDate()}. ${MONTHS_SHORT[now.getMonth()]}${now.getMonth() === 4 ? '' : '.'}`;
+  document.getElementById('home-date').textContent = longDateLabel(todayStr());
 
   // Nächste Einheit aus dem Zyklus, nicht aus dem Wochentag
   const rotation = getNextPlannedDay();
