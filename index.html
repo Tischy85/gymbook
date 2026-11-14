@@ -405,32 +405,51 @@
 
   /* HOME PAGE */
   .home-page { padding: 14px 20px 100px; }
-  .home-greeting { margin-bottom: 20px; }
-  .home-greeting-title { font-size: 28px; font-weight: 700; letter-spacing: -0.6px; }
-  .home-greeting-sub { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 4px; }
   .home-card { padding: 16px; margin-bottom: 12px; }
   .home-card-title { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--muted2); text-transform: none; letter-spacing: 0; margin-bottom: 10px; }
   .home-next-type { font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: -0.4px; }
   .home-next-day { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 3px; }
   .home-start-btn { display: block; width: 100%; background: var(--accent); color: var(--on-accent); border: none; font-family: var(--mono); font-size: 16px; font-weight: 600; padding: 14px; border-radius: 12px; cursor: pointer; margin-top: 14px; transition: background 0.15s; }
   .home-start-btn:hover { background: var(--accent3); }
-  .home-stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .home-stat { background: var(--bg2); border-radius: 12px; padding: 12px; text-align: center; box-shadow: var(--card-shadow); }
-  .home-stat-val { font-family: var(--sans); font-size: 26px; font-weight: 700; color: var(--text); }
-  .home-stats-grid .home-stat:nth-child(2) .home-stat-val { color: var(--accent); }
-  .home-stat-label { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 3px; text-transform: none; letter-spacing: 0; }
   .home-last-ex { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 0.5px solid var(--border); font-size: 12px; }
   .home-last-ex:last-child { border-bottom: none; }
   .home-last-ex-name { color: var(--text); }
   .home-last-ex-val { font-family: var(--mono); font-size: 13px; color: var(--accent); }
-  .home-week-pills { display: flex; gap: 6px; margin-top: 8px; }
-  .home-week-pill { flex: 1; border-radius: 6px; padding: 8px 4px; text-align: center; }
-  .home-week-pill-label { font-family: var(--mono); font-size: 12px; color: var(--muted2); }
-  .home-week-pill.done { background: color-mix(in srgb, var(--green) 14%, transparent); border: none; }
-  .home-week-pill.done .home-week-pill-label { color: var(--green); }
-  .home-week-pill.pending { background: var(--bg3); border: none; }
-  .home-pr-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 0.5px solid var(--border); }
-  .home-pr-row:last-child { border-bottom: none; }
+  /* Trainingsrhythmus: die letzten 12 Wochen als Säulen, jede Einheit ein
+     Block. Bewusst EINE Farbe – die Farben der Trainingstage sind
+     untereinander nicht sicher unterscheidbar (Push/Beine, bei Rot-Grün-
+     Schwäche auch Upper/Pull). Welche Einheit es war, steht in der Zeile
+     unter dem Diagramm (Woche antippen). */
+  .rhythm { padding: 18px 16px 14px; margin-bottom: 12px; }
+  .rhythm-head { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; }
+  .rhythm-sub { font-size: 14px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+  .rhythm-plot { position: relative; display: flex; align-items: flex-end; gap: 4px; margin-top: 20px; padding-right: 44px; }
+  .rhythm-week { flex: 1; min-width: 0; height: var(--plot-h); display: flex; flex-direction: column-reverse; gap: 2px;
+    align-items: center; background: none; border: none; padding: 0; border-radius: 4px; cursor: pointer; position: relative; z-index: 1; }
+  .rhythm-week:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .rhythm-week[aria-pressed="true"]::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); width: min(100%, 28px); bottom: -8px; height: 3px; border-radius: 2px; background: var(--text); }
+  .rb { height: 18px; width: 100%; max-width: 28px; flex-shrink: 0; background: var(--accent); }
+  .rb.top { border-radius: 4px 4px 0 0; }
+  .rb.open { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 4px; }
+  .rhythm-goal { position: absolute; left: 0; right: 0; height: 1px; background: var(--border2); }
+  .rhythm-goal span { position: absolute; right: 0; top: -8px; font-size: 12px; line-height: 16px; color: var(--muted2); background: var(--bg2); padding-left: 6px; }
+  .rhythm-axis { display: flex; gap: 4px; margin-top: 12px; padding-right: 44px; }
+  .rhythm-axis span { flex: 1; min-width: 0; font-size: 12px; color: var(--muted2); white-space: nowrap; overflow: visible; text-align: center; }
+  .rhythm-caption { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 10px; min-height: 38px; }
+  .rhythm-caption b { color: var(--text); font-weight: 600; }
+  /* Einmaliger Aufbau beim ersten Öffnen: Blöcke wachsen von unten */
+  .rhythm.intro .rb { animation: rb-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i) * 22ms); }
+  @keyframes rb-in { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { .rhythm.intro .rb { animation: none; } }
+
+  /* Kraftentwicklung: geschätztes 1RM je Übung, eine Zeile pro Übung */
+  .lift-row { display: grid; grid-template-columns: 1fr 72px 52px; align-items: center; gap: 12px; width: 100%; padding: 9px 0;
+    background: none; border: none; border-bottom: 0.5px solid var(--border); color: var(--text); text-align: left; cursor: pointer; font-size: 14px; }
+  .lift-row:last-child { border-bottom: none; }
+  .lift-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .lift-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lift-delta { font-size: 14px; font-weight: 600; text-align: right; }
+  .lift-note { font-size: 12px; color: var(--muted2); margin-top: 8px; line-height: 1.45; }
 
   .save-bar { position: fixed; bottom: calc(56px + env(safe-area-inset-bottom)); left: 0; right: 0; background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid var(--border); padding: 8px 20px; display: flex; align-items: center; gap: 12px; z-index: 100; }
   .save-status { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.03em; flex: 1; }
@@ -5458,6 +5477,178 @@ function showDayDetail(dateStr) {
 }
 // ─────────────────────────────────────────────────────────────
 
+// ── STARTSEITE: RHYTHMUS & KRAFT ──────────────────────────────
+const RHYTHM_WEEKS = 12;
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const WEEKDAYS_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+let rhythmWeeks = [];                    // angezeigte Wochen – für die Beschriftung beim Antippen
+let rhythmCtx = { nextDay: null, target: 3 };
+let homeIntroShown = false;              // Aufbau-Animation nur beim ersten Öffnen
+
+const shortDate = d => `${d.getDate()}.${d.getMonth() + 1}.`;
+
+// Plan-Bezeichnung lesbar für Fließtext: "BEINE + CORE" → "Beine + Core"
+function dayTypeLabel(dayId) {
+  const day = Object.values(PLAN_DEFS).flatMap(p => p.days).find(d => d.id === dayId);
+  return (day ? day.type : dayId).toLowerCase().replace(/(^|[\s\-+\/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+}
+
+// Abgeschlossene Einheiten der letzten 12 Kalenderwochen (Mo–So), älteste zuerst
+function buildRhythmWeeks() {
+  const today = parseLocalDate(todayStr());
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const keys = getSessionKeys(true);
+  const weeks = [];
+  for (let w = RHYTHM_WEEKS - 1; w >= 0; w--) {
+    const start = new Date(monday); start.setDate(monday.getDate() - 7 * w);
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    const from = localDateStr(start), to = localDateStr(end);
+    const sessions = sortByDate(keys.filter(k => { const d = k.split(':')[2]; return d >= from && d <= to; }), false)
+      .map(k => ({ dayId: k.split(':')[1], date: parseLocalDate(k.split(':')[2]) }));
+    weeks.push({ start, end, sessions, current: w === 0 });
+  }
+  return weeks;
+}
+
+function rhythmCaption(i) {
+  const wk = rhythmWeeks[i];
+  if (!wk) return '';
+  const { nextDay, target } = rhythmCtx;
+  const list = wk.sessions.map(s => `${WEEKDAYS_SHORT[s.date.getDay()]} ${esc(dayTypeLabel(s.dayId))}`).join(', ');
+  let txt = `<b>${wk.current ? 'Diese Woche' : `${shortDate(wk.start)}–${shortDate(wk.end)}`}</b>: ${list || 'kein Training'}.`;
+  if (wk.current) {
+    const open = target - wk.sessions.length;
+    txt += open > 0
+      ? ` Noch ${open === 1 ? 'eine Einheit' : `${open} Einheiten`} bis zum Ziel${nextDay ? `, als Nächstes ${esc(dayTypeLabel(nextDay.id))}` : ''}.`
+      : ' Wochenziel erreicht.';
+  }
+  return txt;
+}
+
+function selectRhythmWeek(i) {
+  document.querySelectorAll('.rhythm-week').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+  const cap = document.getElementById('rhythm-caption');
+  if (cap) cap.innerHTML = rhythmCaption(i);
+}
+
+function rhythmHtml(nextDay) {
+  const target = getWeeklyTarget();
+  rhythmWeeks = buildRhythmWeeks();
+  rhythmCtx = { nextDay, target };
+  const weeks = rhythmWeeks;
+  const current = weeks[weeks.length - 1];
+  const keys = getSessionKeys(true);
+  const total = keys.length;
+  const streak = getWeekStreak();
+  const firstDate = total ? sortByDate(keys, false)[0].split(':')[2] : null;
+
+  const head = !total ? 'Dein erstes Training wartet'
+    : streak >= 2 ? `${streak} Wochen in Folge im Ziel`
+    : `Diese Woche ${current.sessions.length} von ${target}`;
+  const sub = !total ? `Jede Einheit erscheint hier als Block. Dein Ziel: ${target} pro Woche.`
+    : `${total} ${total === 1 ? 'Einheit' : 'Einheiten'} seit ${formatDate(firstDate)}.`;
+
+  // Höhe nach der vollsten Woche, mindestens bis zur Ziellinie
+  const rows = Math.max(target, ...weeks.map(w => w.sessions.length), 1);
+  let n = 0;
+  const cols = weeks.map((wk, i) => {
+    const done = wk.sessions.length;
+    const open = wk.current ? Math.max(0, target - done) : 0;
+    const blocks = wk.sessions.map((_, k) => `<div class="rb${k === done - 1 ? ' top' : ''}" style="--i:${n++}"></div>`).join('')
+      + '<div class="rb open"></div>'.repeat(open);
+    const label = `${wk.current ? 'Diese Woche' : `Woche ab ${shortDate(wk.start)}`}: ${done} von ${target} Einheiten`;
+    return `<button class="rhythm-week" style="--plot-h:${rows * 20 - 2}px" aria-pressed="${wk.current}" aria-label="${label}" onclick="selectRhythmWeek(${i})">${blocks}</button>`;
+  }).join('');
+
+  // Monatsnamen nur dort, wo ein Monat beginnt – die erste Säule nur, wenn
+  // der nächste Monatsname nicht direkt danebensteht
+  const monthAt = weeks.map((wk, i) => i > 0 && wk.end.getMonth() !== weeks[i - 1].end.getMonth() ? MONTHS_SHORT[wk.end.getMonth()] : '');
+  if (!monthAt.slice(1, 3).some(Boolean)) monthAt[0] = MONTHS_SHORT[weeks[0].end.getMonth()];
+  const axis = monthAt.map(m => `<span>${m}</span>`).join('');
+
+  const intro = homeIntroShown ? '' : ' intro';
+  homeIntroShown = true;
+  return `
+    <section class="home-card rhythm${intro}" aria-label="Trainingsrhythmus der letzten ${RHYTHM_WEEKS} Wochen">
+      <h2 class="rhythm-head">${head}</h2>
+      <div class="rhythm-sub">${sub}</div>
+      <div class="rhythm-plot">
+        ${cols}
+        <div class="rhythm-goal" style="bottom:${target * 20 - 1}px" aria-hidden="true"><span>Ziel ${target}</span></div>
+      </div>
+      <div class="rhythm-axis" aria-hidden="true">${axis}</div>
+      <div class="rhythm-caption" id="rhythm-caption" aria-live="polite">${rhythmCaption(weeks.length - 1)}</div>
+    </section>`;
+}
+
+// Geschätztes 1RM je Übung in den letzten 12 Wochen – die Übungen, die am
+// häufigsten trainiert wurden (bei Gleichstand die schwereren zuerst)
+function strengthTrends(limit) {
+  const since = new Date();
+  since.setDate(since.getDate() - RHYTHM_WEEKS * 7);
+  const sinceStr = localDateStr(since);
+  const byId = {};
+  sortByDate(getSessionKeys(true), false).forEach(k => {
+    if (k.split(':')[2] < sinceStr) return;
+    const raw = storageGet(k);
+    if (!raw?.meta) return;
+    Object.entries(raw.meta).forEach(([ei, m]) => {
+      const v = bestE1rm(raw.sets?.[ei]?.sets);
+      if (!(v > 0)) return;
+      const e = byId[m.id] || (byId[m.id] = { id: m.id, name: m.name, pts: [] });
+      e.name = m.name;
+      e.pts.push(v);
+    });
+  });
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  return Object.values(byId)
+    .filter(e => e.pts.length >= 3)
+    .sort((a, b) => b.pts.length - a.pts.length || Math.max(...b.pts) - Math.max(...a.pts))
+    .slice(0, limit)
+    .map(e => {
+      // Anfang und Ende je über zwei Einheiten gemittelt – ein einzelner
+      // schwacher oder starker Tag kippt sonst die ganze Aussage
+      const k = e.pts.length >= 4 ? 2 : 1;
+      const a = avg(e.pts.slice(0, k)), b = avg(e.pts.slice(-k));
+      return { ...e, change: (b - a) / a };
+    });
+}
+
+function liftSparkline(pts) {
+  const w = 72, h = 24, pad = 4;
+  const min = Math.min(...pts), max = Math.max(...pts);
+  const xy = pts.map((v, i) => [
+    pad + (i / (pts.length - 1)) * (w - 2 * pad),
+    max === min ? h / 2 : h - pad - ((v - min) / (max - min)) * (h - 2 * pad)
+  ]);
+  const [lx, ly] = xy[xy.length - 1];
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <polyline points="${xy.map(p => p.map(c => c.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--muted2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--bg2)" stroke-width="2"/>
+  </svg>`;
+}
+
+function strengthHtml() {
+  const lifts = strengthTrends(4);
+  if (!lifts.length) return '';
+  return `
+    <section class="home-card">
+      <h2 class="home-card-title">Kraftentwicklung der letzten ${RHYTHM_WEEKS} Wochen</h2>
+      ${lifts.map(l => {
+        const pct = Math.round(l.change * 100);
+        // Richtung als Zeichen + Farbe, die Zahl selbst bleibt in Textfarbe
+        const mark = pct >= 1 ? '<span style="color:var(--green)">▲</span>' : pct <= -1 ? '<span style="color:var(--red)">▼</span>' : '';
+        return `<button class="lift-row" onclick="showExerciseDetail(${jsArg(l.id)}, ${jsArg(l.name)})" aria-label="${esc(l.name)}: ${pct > 0 ? 'plus ' : pct < 0 ? 'minus ' : ''}${Math.abs(pct)} Prozent">
+          <span class="lift-name">${esc(l.name)}</span>
+          ${liftSparkline(l.pts)}
+          <span class="lift-delta">${mark} ${Math.abs(pct)} %</span>
+        </button>`;
+      }).join('')}
+      <div class="lift-note">Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinen besten Sätzen.</div>
+    </section>`;
+}
+
 function renderHome() {
   renderSafely('renderHome', renderHomeInner, 'home-content');
 }
@@ -5465,7 +5656,6 @@ function renderHome() {
 function renderHomeInner() {
   const now = new Date();
   const weekdays = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
-  const greeting = now.getHours() < 12 ? 'Guten Morgen' : now.getHours() < 18 ? 'Guten Tag' : 'Guten Abend';
 
   document.getElementById('home-date').textContent = `${weekdays[now.getDay()]}, ${formatDate(todayStr())}`;
 
@@ -5480,17 +5670,8 @@ function renderHomeInner() {
     ? Object.values(PLAN_DEFS).flatMap(p => p.days).find(d => d.id === todayDayId)
     : null;
 
-  // Week stats – only completed sessions
-  const weekStart = new Date(now);
-  weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  const weekStartStr = localDateStr(weekStart);
-  const weekKeys = getSessionKeys(true).filter(k => k.split(':')[2] >= weekStartStr);
-  const weekDone = weekKeys.length;
-
-  // Total sessions – only completed
+  // Abgeschlossene Einheiten (für "Letztes Training" und die Backup-Erinnerung)
   const allKeys = getSessionKeys(true);
-
-  const streak = getWeekStreak();
 
   // Last session
   const lastKey = sortByDate(allKeys, true)[0];
@@ -5534,51 +5715,6 @@ function renderHomeInner() {
     }
   }
 
-  // Top PRs
-  const bestLifts = {};
-  allKeys.forEach(k => {
-    const raw = storageGet(k);
-    if (!raw) return;
-    const sets = raw.sets || raw;
-    const metaMap = raw.meta || null;
-
-    if (metaMap) {
-      Object.entries(metaMap).forEach(([ei, m]) => {
-        const exSets = sets[ei]?.sets || [];
-        exSets.forEach(s => {
-          const w = parseFloat(s.weight);
-          if (!isNaN(w) && w > 0 && (!bestLifts[m.name] || w > bestLifts[m.name])) bestLifts[m.name] = w;
-        });
-      });
-    } else {
-      // Legacy: nur den zum Key passenden Tag durchsuchen (nicht alle DAYS!)
-      const dayId = k.split(':')[1];
-      const day = DAYS.find(d => d.id === dayId);
-      if (!day) return;
-      const swapped = raw.swapped || {};
-      day.exercises.forEach((ex, ei) => {
-        const name = swapped[ei] || ex.name;
-        const exSets = sets[ei]?.sets || [];
-        exSets.forEach(s => {
-          const w = parseFloat(s.weight);
-          if (!isNaN(w) && w > 0 && (!bestLifts[name] || w > bestLifts[name])) bestLifts[name] = w;
-        });
-      });
-    }
-  });
-  const topPRs = Object.entries(bestLifts).sort((a,b) => b[1]-a[1]).slice(0, 3);
-
-  // Wochenfortschritt zählt nur noch Einheiten, keine bestimmten Wochentage
-  const weeklyTarget = getWeeklyTarget();
-  const weekdayShortNames = ['So','Mo','Di','Mi','Do','Fr','Sa'];
-  const weekDoneDays = weekKeys.map(k => weekdayShortNames[parseLocalDate(k.split(':')[2]).getDay()]);
-  const weekPills = Array.from({length: Math.max(weeklyTarget, weekDone)}, (_, i) => {
-    const done = i < weekDone;
-    return `<div class="home-week-pill ${done ? 'done' : 'pending'}">
-      <div style="font-size:15px">${done ? '✓' : '○'}</div>
-      <div class="home-week-pill-label" style="margin-top:3px">${done ? (weekDoneDays[i] || '') : '—'}</div>
-    </div>`;
-  }).join('');
 
   // Body weight history
   const bwKeys = storageGetAllKeys().filter(k => k.startsWith('gymbook:bodyweight:')).sort().reverse();
@@ -5609,25 +5745,39 @@ function renderHomeInner() {
   document.getElementById('home-content').innerHTML = `
     ${storageWarn}
     ${backupCard}
-    <div class="home-greeting">
-      <div class="home-greeting-title">${greeting}, Marco 👋</div>
-      <div class="home-greeting-sub">${todayCompleted ? 'Starkes Training heute! 💪' : 'Bereit fürs Training?'}</div>
-    </div>
+
+    ${rhythmHtml(nextDay)}
 
     ${todayCompleted ? `
-    <div class="home-card" style="border-color:rgba(34,197,94,0.3);background:rgba(34,197,94,0.04)">
-      <div class="home-card-title">✓ Heute abgeschlossen</div>
+    <div class="home-card" style="border-color:color-mix(in srgb, var(--green) 30%, transparent);background:color-mix(in srgb, var(--green) 5%, var(--bg2))">
+      <div class="home-card-title">Heute erledigt</div>
       <div class="home-next-type">${todaySession ? esc(todaySession.type) : 'Training'}</div>
-      <div class="home-next-day" style="margin-top:4px">${nextDay ? `Als Nächstes: ${esc(nextDay.type)}` : 'Genieß die Erholung!'}</div>
+      <div class="home-next-day" style="margin-top:4px">${nextDay ? `Als Nächstes ${esc(dayTypeLabel(nextDay.id))}` : 'Genieß die Erholung.'}</div>
     </div>
     ` : nextDay ? `
-    <div class="home-card" style="border-color:color-mix(in srgb, var(--accent) 30%, transparent);background:color-mix(in srgb, var(--accent) 5%, transparent)">
-      <div class="home-card-title">Als Nächstes dran</div>
+    <div class="home-card" style="border-color:color-mix(in srgb, var(--accent) 30%, transparent);background:color-mix(in srgb, var(--accent) 5%, var(--bg2))">
+      <div class="home-card-title">Als Nächstes</div>
       <div class="home-next-type">${esc(nextDay.type)}</div>
-      <div class="home-next-day">${esc(nextDay.duration)}${rotation && rotation.lastDayType ? ` · zuletzt ${esc(rotation.lastDayType)} am ${formatDate(rotation.lastDate)}` : ''}</div>
-      <button class="home-start-btn" onclick="startTrainingFromHome(${DAYS.indexOf(nextDay)})">Training starten →</button>
+      <div class="home-next-day">${esc(nextDay.duration)}${rotation && rotation.lastDayType ? `, zuletzt ${esc(dayTypeLabel(DAYS.find(d => d.type === rotation.lastDayType)?.id || rotation.lastDayType))} am ${formatDate(rotation.lastDate)}` : ''}</div>
+      <button class="home-start-btn" onclick="startTrainingFromHome(${DAYS.indexOf(nextDay)})">Training starten</button>
     </div>
     ` : ''}
+
+    ${strengthHtml()}
+
+    ${(() => {
+      const stuck = stagnatingExercises();
+      if (!stuck.length) return '';
+      return `<div class="home-card" style="background:color-mix(in srgb, var(--legs) 10%, var(--bg2))">
+        <div class="home-card-title" style="color:var(--legs)">⚠ Kein Fortschritt seit 3 Einheiten</div>
+        ${stuck.slice(0, 5).map(n => `<div style="font-size:14px;padding:3px 0">${esc(n)}</div>`).join('')}
+        <div style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.5">${stuck.length >= 3
+          ? 'Mehrere Übungen stagnieren gleichzeitig – oft ein Zeichen für Ermüdung. Eine leichtere Woche (weniger Sätze, etwas weniger Gewicht) kann helfen.'
+          : 'Ideen: Wiederholungsbereich wechseln oder die Übung für ein paar Wochen tauschen.'}</div>
+      </div>`;
+    })()}
+
+    ${lastSessionHtml}
 
     <!-- KÖRPERGEWICHT -->
     <div class="home-card">
@@ -5637,7 +5787,7 @@ function renderHomeInner() {
           <div style="font-family:var(--sans);font-size:28px;font-weight:700;color:var(--accent)">${latestBW ? num(latestBW, 1) + ' kg' : '—'}</div>
           ${latestBW ? `<div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px">${formatDate(bwKeys[0].split(':')[2])}</div>` : '<div style="font-family:var(--mono);font-size:12px;color:var(--muted)">Noch kein Eintrag</div>'}
         </div>
-        <button onclick="showBWInput()" style="background:var(--bg3);border:0.5px solid var(--border2);color:var(--accent);font-family:var(--mono);font-size:18px;font-weight:600;width:40px;height:40px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>
+        <button onclick="showBWInput()" aria-label="Körpergewicht eintragen" style="background:var(--bg3);border:0.5px solid var(--border2);color:var(--accent);font-family:var(--mono);font-size:18px;font-weight:600;width:40px;height:40px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>
       </div>
       ${bwHistory.length > 1 ? (() => {
         const weights = bwHistory.map(e => e.weight);
@@ -5653,52 +5803,6 @@ function renderHomeInner() {
         </div>`;
       })() : ''}
     </div>
-
-    <div class="home-card">
-      <div class="home-card-title">Diese Woche · ${weekDone} von ${weeklyTarget}</div>
-      <div class="home-week-pills">${weekPills}</div>
-    </div>
-
-    <div class="home-stats-grid" style="margin-bottom:12px">
-      <div class="home-stat">
-        <div class="home-stat-val">${allKeys.length}</div>
-        <div class="home-stat-label">Einheiten</div>
-      </div>
-      <div class="home-stat">
-        <div class="home-stat-val">${streak}</div>
-        <div class="home-stat-label">Wochen-Streak</div>
-      </div>
-      <div class="home-stat">
-        <div class="home-stat-val">${weekDone}</div>
-        <div class="home-stat-label">Diese Woche</div>
-      </div>
-    </div>
-
-    ${lastSessionHtml}
-
-    ${(() => {
-      const stuck = stagnatingExercises();
-      if (!stuck.length) return '';
-      return `<div class="home-card" style="background:color-mix(in srgb, var(--legs) 10%, var(--bg2))">
-        <div class="home-card-title" style="color:var(--legs)">⚠ Kein Fortschritt seit 3 Einheiten</div>
-        ${stuck.slice(0, 5).map(n => `<div style="font-size:14px;padding:3px 0">${esc(n)}</div>`).join('')}
-        <div style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.5">${stuck.length >= 3
-          ? 'Mehrere Übungen stagnieren gleichzeitig – oft ein Zeichen für Ermüdung. Eine leichtere Woche (weniger Sätze, etwas weniger Gewicht) kann helfen.'
-          : 'Ideen: Wiederholungsbereich wechseln oder die Übung für ein paar Wochen tauschen.'}</div>
-      </div>`;
-    })()}
-
-    ${topPRs.length ? `
-    <div class="home-card">
-      <div class="home-card-title">🏆 Bestleistungen</div>
-      ${topPRs.map(([name, w]) => `
-        <div class="home-pr-row">
-          <span style="font-size:12px;color:var(--text)">${esc(name)}</span>
-          <span style="font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:500">${num(w)} kg</span>
-        </div>
-      `).join('')}
-    </div>
-    ` : ''}
   `;
 }
 // ─────────────────────────────────────────────────────────────
