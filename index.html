@@ -961,7 +961,7 @@ async function cloudInit() {
   // Dann keine Anfrage verbrauchen.
   const cache = getJsonbinKey() ? readCloudCache() : null;
   if (cache && Date.now() - cache.at < CACHE_FRESH_MS) {
-    adoptCloudState(decodeCloudData(cache.data), cache.at);
+    adoptCloudState(await decodeCloudData(cache.data), cache.at);
     setStatus('☁ Synchronisiert', true);
     renderAfterSync();
     return;
@@ -983,7 +983,7 @@ async function fetchRemote() {
   const json = await res.json();
   const raw = json.record?.gymbook || {};
   const size = JSON.stringify(raw).length;
-  return { data: decodeCloudData(raw), size };
+  return { data: await decodeCloudData(raw), size };
 }
 
 // Eigene, noch nicht hochgeladene Änderungen (Sicherheitsliste) und
@@ -1010,14 +1010,15 @@ async function cloudPull() {
     const remote = await fetchRemote();
     if (remote.error) {
       setStatus(`⚠ Cloud-Fehler (${remote.error})`, false);
-      adoptStaleCache(`⚠ Cloud-Fehler (${remote.error})`);
+      await adoptStaleCache(`⚠ Cloud-Fehler (${remote.error})`);
       return;
     }
     adoptCloudState(remote.data, Date.now());
 
-    // Liegt in der Cloud noch die lange Schreibweise, einmalig kompakt
+    // Liegt in der Cloud noch eine längere Schreibweise, einmalig kompakt
     // zurückschreiben. Danach ist beides gleich groß – kein weiterer Upload.
     try {
+      await primeArchive(cloudData);
       if (JSON.stringify(compactForCloud(cloudData)).length < remote.size * 0.95) schedulePush();
     } catch(e) {}
 
@@ -1027,7 +1028,7 @@ async function cloudPull() {
   } catch(e) {
     cloudLoaded = false;
     setStatus(`⚠ Offline (${e.message})`, false);
-    adoptStaleCache('⚠ Offline');
+    await adoptStaleCache('⚠ Offline');
   }
 }
 
@@ -1036,12 +1037,14 @@ async function cloudPull() {
 // fehlen z. B. Planänderungen vom anderen Gerät. Hochladen bleibt sicher:
 // cloudPush holt vorher immer den aktuellen Stand und legt nur die eigenen
 // Änderungen darauf; beim Schließen wird mit altem Stand nicht gesendet.
-function adoptStaleCache(prefix) {
+async function adoptStaleCache(prefix) {
   if (cloudLoaded) return;   // z. B. Vordergrund-Abruf: aktueller Stand ist schon da
   const cache = readCloudCache();
   if (!cache) return;
   try {
-    adoptCloudState(decodeCloudData(cache.data), cache.at);
+    const data = await decodeCloudData(cache.data);
+    if (cloudLoaded) return;   // inzwischen frisch geladen
+    adoptCloudState(data, cache.at);
     cloudStale = true;   // cloudPush lädt vor dem Hochladen zwingend neu
   } catch(e) { cloudLoaded = false; return; }
   const d = new Date(cache.at);
@@ -1200,6 +1203,8 @@ async function cloudPush(opts = {}) {
     invalidateExerciseIndex();
   }
 
+  // Beim Schließen keine Zeit fürs Packen mit Deflate – dann LZW (siehe buildArchive)
+  if (!opts.closing) await primeArchive(cloudData);
   const payload = JSON.stringify({ gymbook: compactForCloud(cloudData) });
   try {
     const res = await fetchWithTimeout(`${JSONBIN_API}/${binId}`, {
@@ -1304,6 +1309,7 @@ function isDeferredKey(key) {
   return isSessionKey(key) || key.startsWith('gymbook:note:');
 }
 
+let archivePrimeTimer = null;
 function storageSet(key, val) {
   // Wird ein zuvor gelöschter Eintrag neu angelegt (Einheit gelöscht, dann
   // am selben Tag neu begonnen), darf die alte Löschung ihn nicht erwischen.
@@ -1316,6 +1322,10 @@ function storageSet(key, val) {
   localStorage.setItem(key, JSON.stringify(val));   // sofort lokal sichern
   markPendingKey(key);                              // für den Fall eines Absturzes
   if (!isDeferredKey(key)) schedulePush();
+  // Gepackte Fassung im Hintergrund nachziehen – beim Schließen der App
+  // bleibt keine Zeit dafür, sonst ginge der größere LZW-Stand hoch
+  clearTimeout(archivePrimeTimer);
+  archivePrimeTimer = setTimeout(() => primeArchive(cloudData), 1500);
 }
 
 // Manuell aus dem Menü – überträgt sofort alles, was noch aussteht
@@ -1331,6 +1341,24 @@ async function syncNow() {
 // Die App legt beim Rendern für jede Übung leere Felder an – die kosteten
 // bei dir rund ein Drittel des Platzes. Lokal bleibt alles unverändert.
 function compactForCloud(data) {
+  const out = pruneForCloud(data);
+
+  // Zweite Stufe: alles gepackt ins Archiv (siehe buildArchive)
+  buildArchive(out);
+
+  // Rückfall, falls nicht gepackt wurde: Einheiten in die kurze Cloud-Schreibweise bringen
+  const dict = { list: [], map: {} };
+  Object.keys(out).forEach(k => {
+    if (!isSessionKey(k)) return;
+    const enc = encodeSession(out[k], dict);
+    if (enc) out[k] = enc;                 // sonst bleibt die Einheit unverändert
+  });
+  if (dict.list.length) out['gymbook:exdict'] = dict.list;
+  return out;
+}
+
+// Erste Stufe: unberührte Übungen weglassen (flache Kopie, `data` bleibt unverändert)
+function pruneForCloud(data) {
   const out = {};
   Object.entries(data).forEach(([k, v]) => {
     if (!isSessionKey(k) || !v || !v.sets) { out[k] = v; return; }
@@ -1346,18 +1374,6 @@ function compactForCloud(data) {
     if (!Object.keys(copy.swappedIds || {}).length) delete copy.swappedIds;
     out[k] = copy;
   });
-
-  // Zweite Stufe: ältere Einheiten gepackt ins Archiv (siehe buildArchive)
-  buildArchive(out);
-
-  // Dritte Stufe: übrige Einheiten in die kurze Cloud-Schreibweise bringen
-  const dict = { list: [], map: {} };
-  Object.keys(out).forEach(k => {
-    if (!isSessionKey(k)) return;
-    const enc = encodeSession(out[k], dict);
-    if (enc) out[k] = enc;                 // sonst bleibt die Einheit unverändert
-  });
-  if (dict.list.length) out['gymbook:exdict'] = dict.list;
   return out;
 }
 
@@ -1500,14 +1516,36 @@ function decodeSession(enc, list) {
 }
 
 // ── ARCHIV ÄLTERER EINHEITEN ──────────────────────────────────
-// Der JSONBin-Speicher fasst nur 100 KB. Einheiten, die älter als
-// ARCHIVE_AFTER_DAYS sind, werden deshalb in der Cloud gepackt (LZW) unter
-// einem einzigen Schlüssel abgelegt – das spart etwa zwei Drittel ihres
-// Platzes. Kostet keine zusätzliche Anfrage: das Archiv reist im selben Bin
-// mit. Beim Laden wird es wieder ausgepackt; im Arbeitsspeicher und im
-// lokalen Speicher sieht die App keinen Unterschied.
+// Der JSONBin-Speicher fasst nur 100 KB. Der gesamte Datenstand (Einheiten,
+// Pläne, Notizen, Körpergewicht …) wird deshalb in der Cloud gepackt unter
+// einem einzigen Schlüssel abgelegt. Kostet keine zusätzliche Anfrage. Beim
+// Laden wird wieder ausgepackt; im Arbeitsspeicher und im lokalen Speicher
+// sieht die App keinen Unterschied.
+//   _f: 3  Deflate (im Browser eingebaut, packt auf ca. ein Viertel) – geht
+//          nur asynchron, deshalb vorab in primeArchive berechnet
+//   _f: 1  LZW (eigener Code, ca. die Hälfte) – Rückfall, wenn sich die Daten
+//          seit primeArchive geändert haben (z. B. Upload beim Schließen)
 const ARCHIVE_KEY = 'gymbook:archive';
-const ARCHIVE_AFTER_DAYS = 90;
+let archiveMemo = null;   // { json, z }: zuletzt mit Deflate gepackter, geprüfter Stand
+
+const bytesToB64 = u8 => {
+  let bin = '';
+  for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode(...u8.subarray(i, i + 8192));
+  return btoa(bin);
+};
+const b64ToBytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function runStream(bytes, stream) {
+  const w = stream.writable.getWriter();
+  w.write(bytes).catch(() => {}); w.close().catch(() => {});   // Fehler kommen über readable
+  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+}
+async function deflatePack(str) {
+  return bytesToB64(await runStream(new TextEncoder().encode(str), new CompressionStream('deflate-raw')));
+}
+async function inflateUnpack(z) {
+  return new TextDecoder().decode(await runStream(b64ToBytes(z), new DecompressionStream('deflate-raw')));
+}
 
 // LZW über die UTF-8-Bytes, Codes mit wachsender Bitbreite (9–16), Ergebnis
 // als Base64 mit vorangestellter Byte-Länge ("1234:…")
@@ -1536,9 +1574,7 @@ function lzwPack(str) {
     emit(w);
     if (nbits > 0) out.push(acc & 255);
   }
-  let bin = '';
-  for (let i = 0; i < out.length; i += 8192) bin += String.fromCharCode(...out.slice(i, i + 8192));
-  return bytes.length + ':' + btoa(bin);
+  return bytes.length + ':' + bytesToB64(Uint8Array.from(out));
 }
 
 function lzwUnpack(packed) {
@@ -1569,47 +1605,73 @@ function lzwUnpack(packed) {
   return new TextDecoder().decode(result);
 }
 
-// Verschiebt alte Einheiten aus `out` (bereits gekürzte lange Form) ins Archiv.
-// Lässt alles unverändert, wenn das Packen nichts bringt oder die
-// Selbstprüfung (zurückpacken und vergleichen) nicht exakt stimmt.
-function buildArchive(out) {
+// Inhalt des Archivs als Text: Einheiten in Kurzform + Namensverzeichnis,
+// alles andere unverändert. null, wenn nichts zu packen ist.
+function archiveSource(out) {
   // Ein Archiv, das beim Laden nicht lesbar war, liegt noch gepackt vor –
   // dann unverändert weiterreichen statt es durch ein neues zu ersetzen
-  if (out[ARCHIVE_KEY]) return;
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - ARCHIVE_AFTER_DAYS);
-  const cutoffStr = localDateStr(cutoff);
-  const keys = Object.keys(out).filter(k => isSessionKey(k) && k.split(':')[2] < cutoffStr).sort();
-  if (!keys.length) return;
+  if (out[ARCHIVE_KEY]) return null;
+  const keys = Object.keys(out).filter(k => k !== 'gymbook:exdict').sort();
+  if (!keys.length) return null;
+  const dict = { list: [], map: {} };
+  const s = {};
+  keys.forEach(k => { s[k] = (isSessionKey(k) && encodeSession(out[k], dict)) || out[k]; });
+  return { keys, json: JSON.stringify({ d: dict.list, s }) };
+}
+
+// Verschiebt alle Einträge aus `out` (bereits gekürzte lange Form) ins Archiv.
+// Lässt alles unverändert, wenn das Packen nichts bringt oder die
+// Selbstprüfung (auspacken und vergleichen) nicht exakt stimmt.
+function buildArchive(out) {
   try {
-    const dict = { list: [], map: {} };
-    const s = {};
-    keys.forEach(k => { s[k] = encodeSession(out[k], dict) || out[k]; });
-    const json = JSON.stringify({ d: dict.list, s });
-    const packed = lzwPack(json);
-    if (packed.length > json.length * 0.8) return;   // lohnt sich nicht
-    const back = expandArchive({ _f: 1, z: packed });
-    if (keys.some(k => canon(back[k]) !== canon(out[k]))) { console.warn('Archiv-Selbstprüfung fehlgeschlagen'); return; }
-    keys.forEach(k => { delete out[k]; });
-    out[ARCHIVE_KEY] = { _f: 1, n: keys.length, z: packed };
+    const src = archiveSource(out);
+    if (!src) return;
+    let arc;
+    if (archiveMemo && archiveMemo.json === src.json) {
+      arc = { _f: 3, z: archiveMemo.z };               // in primeArchive bereits geprüft
+    } else {
+      const z = lzwPack(src.json);
+      if (z.length > src.json.length * 0.8) return;   // lohnt sich nicht
+      if (lzwUnpack(z) !== src.json) { console.warn('Archiv-Selbstprüfung fehlgeschlagen'); return; }
+      arc = { _f: 1, z };
+    }
+    src.keys.forEach(k => { delete out[k]; });
+    out[ARCHIVE_KEY] = { ...arc, n: src.keys.length };
   } catch (e) { console.warn('Archiv nicht erstellt:', e); }
 }
 
-// Gepacktes Archiv → { schlüssel: Einheit in normaler Form }
-function expandArchive(arc) {
-  if (!arc || arc._f !== 1 || typeof arc.z !== 'string') throw new Error('Unbekanntes Archivformat');
-  const { d, s } = JSON.parse(lzwUnpack(arc.z));
+// Deflate-Fassung des aktuellen Stands vorab berechnen und prüfen, damit
+// compactForCloud (synchron) sie verwenden kann. true = neu berechnet.
+async function primeArchive(data) {
+  if (typeof CompressionStream === 'undefined') return false;
+  try {
+    const src = archiveSource(pruneForCloud(data));
+    if (!src || (archiveMemo && archiveMemo.json === src.json)) return false;
+    const z = await deflatePack(src.json);
+    if (await inflateUnpack(z) !== src.json) { console.warn('Archiv-Selbstprüfung (Deflate) fehlgeschlagen'); return false; }
+    archiveMemo = { json: src.json, z };
+    return true;
+  } catch (e) { console.warn('Deflate nicht möglich:', e); return false; }
+}
+
+// Gepacktes Archiv → { schlüssel: Eintrag in normaler Form }
+async function expandArchive(arc) {
+  if (!arc || typeof arc.z !== 'string' || (arc._f !== 1 && arc._f !== 3)) throw new Error('Unbekanntes Archivformat');
+  const json = arc._f === 3 ? await inflateUnpack(arc.z) : lzwUnpack(arc.z);
+  // Unveränderter Stand wird beim nächsten Upload wieder genauso gepackt
+  if (arc._f === 3) archiveMemo = { json, z: arc.z };
+  const { d, s } = JSON.parse(json);
   const res = {};
   Object.entries(s).forEach(([k, v]) => { res[k] = decodeSession(v, d); });
   return res;
 }
 
 // Beim Laden aus der Cloud alles zurück in die normale Form übersetzen.
-function decodeCloudData(data) {
+async function decodeCloudData(data) {
   if (data[ARCHIVE_KEY]) {
     try {
-      // Neuere Fassung einer Einheit außerhalb des Archivs hat Vorrang
-      Object.entries(expandArchive(data[ARCHIVE_KEY])).forEach(([k, v]) => { if (!(k in data)) data[k] = v; });
+      // Neuere Fassung eines Eintrags außerhalb des Archivs hat Vorrang
+      Object.entries(await expandArchive(data[ARCHIVE_KEY])).forEach(([k, v]) => { if (!(k in data)) data[k] = v; });
       delete data[ARCHIVE_KEY];
     } catch (e) {
       // Bleibt gepackt stehen und wird unverändert wieder hochgeladen –
@@ -6249,6 +6311,8 @@ function updateMenuSyncInfo() {
   const pending = getPendingCount();
   if (label) label.textContent = pending ? `Jetzt synchronisieren (${pending} ausstehend)` : 'Jetzt synchronisieren';
   if (!box) return;
+  // Anzeige mit der Deflate-Größe, wie sie beim nächsten Upload entsteht
+  primeArchive(cloudData).then(changed => { if (changed) updateMenuSyncInfo(); });
   const kb = getCloudSizeKB();
   const pct = Math.min(100, Math.round(kb / CLOUD_LIMIT_KB * 100));
   const col = pct >= 90 ? 'var(--red)' : pct >= 75 ? 'var(--legs)' : 'var(--accent)';
