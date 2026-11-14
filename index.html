@@ -454,6 +454,13 @@
   .lift-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lift-delta { font-size: 14px; font-weight: 600; text-align: right; }
   .lift-note { font-size: 12px; color: var(--muted2); margin-top: 8px; line-height: 1.45; }
+  /* Statistik: Bestleistung + Entwicklung je Übung */
+  .best-row { grid-template-columns: minmax(0, 1fr) 72px 70px; }
+  .best-row .lift-name { white-space: normal; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
+  .best-sub { display: block; font-size: 12px; color: var(--muted2); margin-top: 2px; }
+  .best-val { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--accent); text-align: right; white-space: nowrap; }
+  .best-val small { font-size: 13px; font-weight: 600; }
+  .best-more { display: block; width: 100%; background: none; border: none; color: var(--accent); font-size: 14px; font-weight: 600; padding: 10px 0 2px; cursor: pointer; text-align: left; }
 
   .save-bar { position: fixed; bottom: calc(56px + env(safe-area-inset-bottom)); left: 0; right: 0; background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid var(--border); padding: 8px 20px; display: flex; align-items: center; gap: 12px; z-index: 100; }
   .save-status { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.03em; flex: 1; }
@@ -1340,7 +1347,10 @@ function compactForCloud(data) {
     out[k] = copy;
   });
 
-  // Zweite Stufe: Einheiten in die kurze Cloud-Schreibweise bringen
+  // Zweite Stufe: ältere Einheiten gepackt ins Archiv (siehe buildArchive)
+  buildArchive(out);
+
+  // Dritte Stufe: übrige Einheiten in die kurze Cloud-Schreibweise bringen
   const dict = { list: [], map: {} };
   Object.keys(out).forEach(k => {
     if (!isSessionKey(k)) return;
@@ -1489,8 +1499,124 @@ function decodeSession(enc, list) {
   return out;
 }
 
+// ── ARCHIV ÄLTERER EINHEITEN ──────────────────────────────────
+// Der JSONBin-Speicher fasst nur 100 KB. Einheiten, die älter als
+// ARCHIVE_AFTER_DAYS sind, werden deshalb in der Cloud gepackt (LZW) unter
+// einem einzigen Schlüssel abgelegt – das spart etwa zwei Drittel ihres
+// Platzes. Kostet keine zusätzliche Anfrage: das Archiv reist im selben Bin
+// mit. Beim Laden wird es wieder ausgepackt; im Arbeitsspeicher und im
+// lokalen Speicher sieht die App keinen Unterschied.
+const ARCHIVE_KEY = 'gymbook:archive';
+const ARCHIVE_AFTER_DAYS = 90;
+
+// LZW über die UTF-8-Bytes, Codes mit wachsender Bitbreite (9–16), Ergebnis
+// als Base64 mit vorangestellter Byte-Länge ("1234:…")
+const LZW_MAX = 65536;
+const lzwWidth = n => Math.min(16, 32 - Math.clz32(Math.min(LZW_MAX, 256 + n)));
+
+function lzwPack(str) {
+  const bytes = new TextEncoder().encode(str);
+  const out = [];
+  let acc = 0, nbits = 0, emitted = 0;
+  const emit = code => {
+    acc |= code << nbits; nbits += lzwWidth(emitted++);
+    while (nbits >= 8) { out.push(acc & 255); acc >>>= 8; nbits -= 8; }
+  };
+  if (bytes.length) {
+    const dict = new Map();
+    let next = 256, w = bytes[0];
+    for (let i = 1; i < bytes.length; i++) {
+      const key = w * 256 + bytes[i];
+      const hit = dict.get(key);
+      if (hit !== undefined) { w = hit; continue; }
+      emit(w);
+      if (next < LZW_MAX) dict.set(key, next++);
+      w = bytes[i];
+    }
+    emit(w);
+    if (nbits > 0) out.push(acc & 255);
+  }
+  let bin = '';
+  for (let i = 0; i < out.length; i += 8192) bin += String.fromCharCode(...out.slice(i, i + 8192));
+  return bytes.length + ':' + btoa(bin);
+}
+
+function lzwUnpack(packed) {
+  const sep = packed.indexOf(':');
+  const total = parseInt(packed.slice(0, sep), 10);
+  const bin = atob(packed.slice(sep + 1));
+  const result = new Uint8Array(total);
+  const dict = [];
+  for (let i = 0; i < 256; i++) dict.push([i]);
+  let pos = 0, acc = 0, nbits = 0, read = 0, ip = 0, prev = null;
+  while (pos < total) {
+    const width = lzwWidth(read++);
+    while (nbits < width) {
+      if (ip >= bin.length) throw new Error('Archiv unvollständig');
+      acc |= bin.charCodeAt(ip++) << nbits; nbits += 8;
+    }
+    const code = acc & ((1 << width) - 1);
+    acc >>>= width; nbits -= width;
+    let entry;
+    if (code < dict.length) entry = dict[code];
+    else if (prev && code === dict.length) entry = prev.concat(prev[0]);
+    else throw new Error('Archiv beschädigt');
+    if (prev && dict.length < LZW_MAX) dict.push(prev.concat(entry[0]));
+    if (pos + entry.length > total) throw new Error('Archiv zu lang');
+    result.set(entry, pos); pos += entry.length;
+    prev = entry;
+  }
+  return new TextDecoder().decode(result);
+}
+
+// Verschiebt alte Einheiten aus `out` (bereits gekürzte lange Form) ins Archiv.
+// Lässt alles unverändert, wenn das Packen nichts bringt oder die
+// Selbstprüfung (zurückpacken und vergleichen) nicht exakt stimmt.
+function buildArchive(out) {
+  // Ein Archiv, das beim Laden nicht lesbar war, liegt noch gepackt vor –
+  // dann unverändert weiterreichen statt es durch ein neues zu ersetzen
+  if (out[ARCHIVE_KEY]) return;
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - ARCHIVE_AFTER_DAYS);
+  const cutoffStr = localDateStr(cutoff);
+  const keys = Object.keys(out).filter(k => isSessionKey(k) && k.split(':')[2] < cutoffStr).sort();
+  if (!keys.length) return;
+  try {
+    const dict = { list: [], map: {} };
+    const s = {};
+    keys.forEach(k => { s[k] = encodeSession(out[k], dict) || out[k]; });
+    const json = JSON.stringify({ d: dict.list, s });
+    const packed = lzwPack(json);
+    if (packed.length > json.length * 0.8) return;   // lohnt sich nicht
+    const back = expandArchive({ _f: 1, z: packed });
+    if (keys.some(k => canon(back[k]) !== canon(out[k]))) { console.warn('Archiv-Selbstprüfung fehlgeschlagen'); return; }
+    keys.forEach(k => { delete out[k]; });
+    out[ARCHIVE_KEY] = { _f: 1, n: keys.length, z: packed };
+  } catch (e) { console.warn('Archiv nicht erstellt:', e); }
+}
+
+// Gepacktes Archiv → { schlüssel: Einheit in normaler Form }
+function expandArchive(arc) {
+  if (!arc || arc._f !== 1 || typeof arc.z !== 'string') throw new Error('Unbekanntes Archivformat');
+  const { d, s } = JSON.parse(lzwUnpack(arc.z));
+  const res = {};
+  Object.entries(s).forEach(([k, v]) => { res[k] = decodeSession(v, d); });
+  return res;
+}
+
 // Beim Laden aus der Cloud alles zurück in die normale Form übersetzen.
 function decodeCloudData(data) {
+  if (data[ARCHIVE_KEY]) {
+    try {
+      // Neuere Fassung einer Einheit außerhalb des Archivs hat Vorrang
+      Object.entries(expandArchive(data[ARCHIVE_KEY])).forEach(([k, v]) => { if (!(k in data)) data[k] = v; });
+      delete data[ARCHIVE_KEY];
+    } catch (e) {
+      // Bleibt gepackt stehen und wird unverändert wieder hochgeladen –
+      // so geht nichts verloren, auch wenn es hier nicht lesbar war
+      console.error('Archiv nicht lesbar:', e);
+    }
+  }
   const list = Array.isArray(data['gymbook:exdict']) ? data['gymbook:exdict'] : [];
   delete data['gymbook:exdict'];
   Object.keys(data).forEach(k => {
@@ -5022,6 +5148,9 @@ function closeExerciseDetail() {
 
 // ── STATISTIKEN ───────────────────────────────────────────────
 let statsSearchTerm = '';
+// Bestleistungen: zunächst nur die schwersten Übungen, Rest auf Knopfdruck
+const STATS_LIFTS_COLLAPSED = 8;
+let statsShowAllLifts = false;
 
 function renderStats() {
   renderSafely('renderStats', renderStatsInner, 'stats-content');
@@ -5251,7 +5380,7 @@ function renderStatsInner() {
         const exSets = sets[ei]?.sets || [];
         const maxW = Math.max(...exSets.map(s => parseFloat(s.weight) || 0), 0);
         if (maxW > 0) {
-          if (!weightHistory[m.id]) weightHistory[m.id] = { name: m.name, entries: [] };
+          if (!weightHistory[m.id]) weightHistory[m.id] = { id: m.id, name: m.name, entries: [] };
           weightHistory[m.id].entries.push({ weight: maxW });
         }
         exSets.forEach(s => { const w = parseFloat(s.weight)||0; const r = parseInt(s.reps)||0; if(w>0&&r>0) dayVolume+=w*r; });
@@ -5268,7 +5397,7 @@ function renderStatsInner() {
         const exSets = sets[ei]?.sets || [];
         const maxW = Math.max(...exSets.map(s => parseFloat(s.weight) || 0), 0);
         if (maxW > 0) {
-          if (!weightHistory[id]) weightHistory[id] = { name, entries: [] };
+          if (!weightHistory[id]) weightHistory[id] = { id, name, entries: [] };
           weightHistory[id].entries.push({ weight: maxW });
         }
         exSets.forEach(s => { const w = parseFloat(s.weight)||0; const r = parseInt(s.reps)||0; if(w>0&&r>0) dayVolume+=w*r; });
@@ -5282,10 +5411,18 @@ function renderStatsInner() {
     bestLifts[name] = Math.max(...entries.map(e => e.weight));
   });
 
-  const progressExercises = Object.values(weightHistory)
-    .filter(({entries}) => entries.length >= 2)
-    .map(({name, entries}) => ({ name, diff: entries[entries.length-1].weight - entries[0].weight, last6: entries.slice(-6), first: entries[0].weight, last: entries[entries.length-1].weight }))
-    .sort((a,b) => b.diff - a.diff).slice(0,5);
+  // Bestleistung und Entwicklung in einer Liste: früher zwei Abschnitte mit
+  // denselben Übungen (Top 5 nach Zuwachs, Top 10 nach Gewicht)
+  const liftRows = Object.values(weightHistory)
+    .map(({ id, name, entries }) => ({
+      id, name,
+      best: Math.max(...entries.map(e => e.weight)),
+      diff: entries[entries.length - 1].weight - entries[0].weight,
+      pts: entries.slice(-8).map(e => e.weight),
+      count: entries.length
+    }))
+    .sort((a, b) => b.best - a.best);
+  const liftRowsShown = statsShowAllLifts ? liftRows : liftRows.slice(0, STATS_LIFTS_COLLAPSED);
 
   const volumeEntries = Object.entries(volumeHistory).sort().slice(-8);
   const maxVolume = Math.max(...volumeEntries.map(([,v]) => v), 1);
@@ -5408,38 +5545,22 @@ function renderStatsInner() {
       </div>
     </div>` : ''}
 
-    <!-- GEWICHTSENTWICKLUNG -->
-    ${progressExercises.length > 0 ? `
-    <div style="margin-bottom:12px">
-      <h2 class="fit-section">Gewichtsentwicklung</h2>
-      ${progressExercises.map(ex => `
-        <div style="background:var(--bg2);border-radius:14px;padding:12px;margin-bottom:8px">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-            <span style="font-size:12px;font-weight:500;color:var(--text)">${esc(ex.name)}</span>
-            <span style="font-family:var(--mono);font-size:13px;color:${ex.diff>0?'var(--accent)':'var(--muted)'}">${ex.diff>0?'+':''}${num(ex.diff)} kg</span>
-          </div>
-          <div style="display:flex;align-items:flex-end;gap:3px;height:28px">
-            ${ex.last6.map((e,i)=>{ const maxW=Math.max(...ex.last6.map(x=>x.weight)); const pct=maxW>0?Math.round((e.weight/maxW)*100):0; const isLast=i===ex.last6.length-1; return `<div style="flex:1;background:${isLast?'var(--accent)':'var(--bg4)'};border-radius:2px 2px 0 0;height:${pct}%;min-height:4px"></div>`; }).join('')}
-          </div>
-          <div style="display:flex;justify-content:space-between;margin-top:4px">
-            <span style="font-family:var(--mono);font-size:12px;color:var(--muted2)">${num(ex.first)} kg</span>
-            <span style="font-family:var(--mono);font-size:12px;color:var(--accent)">${num(ex.last)} kg</span>
-          </div>
-        </div>
-      `).join('')}
-    </div>` : ''}
-
-    <!-- BESTLEISTUNGEN -->
-    ${Object.keys(bestLifts).length > 0 ? `
+    <!-- BESTLEISTUNGEN + ENTWICKLUNG -->
+    ${liftRows.length ? `
     <h2 class="fit-section">Bestleistungen</h2>
-    <div style="background:var(--bg2);border-radius:14px;padding:14px;margin-bottom:16px">
-      ${Object.entries(bestLifts).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([name,weight])=>`
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid var(--border)">
-          <span style="font-size:12px;color:var(--text)">${esc(name)}</span>
-          <span style="font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:500">${num(weight)} kg</span>
-        </div>
-      `).join('')}
-    </div>` : ''}
+    <section class="home-card" style="margin-bottom:16px" aria-label="Bestleistungen und Entwicklung je Übung">
+      ${liftRowsShown.map(l => `
+        <button class="lift-row best-row" onclick="showExerciseDetail(${jsArg(l.id)}, ${jsArg(l.name)})">
+          <span style="min-width:0">
+            <span class="lift-name" style="display:block">${esc(l.name)}</span>
+            <span class="best-sub">${l.count < 2 ? 'einmal trainiert' : l.diff === 0 ? 'unverändert seit Beginn' : `${l.diff > 0 ? '+' : '−'}${num(Math.abs(l.diff))} kg seit Beginn`}</span>
+          </span>
+          ${l.pts.length >= 2 ? liftSparkline(l.pts) : '<span></span>'}
+          <span class="best-val">${num(l.best)}<small> kg</small></span>
+        </button>`).join('')}
+      ${liftRows.length > STATS_LIFTS_COLLAPSED ? `<button class="best-more" onclick="statsShowAllLifts=!statsShowAllLifts;renderStats()">${statsShowAllLifts ? 'Weniger anzeigen' : `Alle ${liftRows.length} anzeigen`}</button>` : ''}
+      <div class="lift-note">Schwerstes Gewicht je Übung. Die Linie zeigt das Höchstgewicht der letzten bis zu ${num(8)} Einheiten.</div>
+    </section>` : ''}
 
     <!-- VERLAUF mit Suche -->
     <div>
