@@ -2688,6 +2688,23 @@ function toggleEditMode() {
   renderDay();
 }
 
+// Wiederholungsbereich für alle Übungen des Plans (alle Tage) auf einmal –
+// wirksam erst mit „Plan speichern“, wie jede andere Änderung im Editor
+function setRepsForAll() {
+  if (!editDraft) return;
+  const val = prompt('Wiederholungsbereich für alle Übungen dieses Plans (alle Tage), z. B. 6–9:', '6–9');
+  if (val === null) return;
+  const m = val.trim().match(/^(\d+)\s*[–\-]\s*(\d+)$/);
+  if (!m || +m[1] < 1 || +m[1] > +m[2]) { alert('Bitte als Bereich eingeben, z. B. 6–9'); return; }
+  const reps = `${m[1]}–${m[2]}`;
+  editDraft.forEach((day, di) => day.exercises.forEach((ex, ei) => {
+    ex.reps = reps;
+    const el = document.getElementById(`edit-reps-${di}-${ei}`);
+    if (el) el.value = reps;
+  }));
+  setStatus(`${reps} Wdh. für alle Übungen eingetragen – jetzt „Plan speichern“`, true);
+}
+
 async function saveCustomPlan() {
   if (!editDraft) return;
   // Vor dem Speichern prüfen, ob dadurch heute eingetragene Sätze wegfallen
@@ -3305,6 +3322,7 @@ function renderEditDay() {
         <button class="edit-save-btn" onclick="saveCustomPlan()">Plan speichern</button>
       </div>
     </div>
+    <button type="button" onclick="setRepsForAll()" style="background:none;border:none;color:var(--accent);font-size:14px;font-weight:600;padding:2px 2px 12px;cursor:pointer">Wdh.-Bereich für alle Übungen setzen</button>
   `;
   day.exercises.forEach((ex, ei) => {
     html += `
@@ -3326,7 +3344,7 @@ function renderEditDay() {
           </div>
           <div class="edit-field">
             <label>Wdh.</label>
-            <input type="text" id="edit-reps-${di}-${ei}" value="${esc(ex.reps)}">
+            <input type="text" id="edit-reps-${di}-${ei}" value="${esc(editDraft?.[di]?.exercises[ei]?.reps ?? ex.reps)}">
           </div>
           <div class="edit-field">
             <label>Pause</label>
@@ -3698,18 +3716,21 @@ function renderDayInner() {
             }).join('')}
             ${suggestion ? `<div class="sugg-detail">${
               suggestion.reason === 'upfast'
-                ? `Alle Sätze bei ${suggestion.high} Wdh. mit 3+ in Reserve – doppelter Schritt`
+                ? `Erster Satz über ${suggestion.high} Wdh. mit 3+ in Reserve – doppelter Schritt`
               : suggestion.reason === 'learnfast'
-                ? `Alle Sätze bei ${suggestion.high} Wdh. – Erhöhungen steckst du hier gut weg, daher doppelter Schritt`
+                ? `Erster Satz über ${suggestion.high} Wdh. – Erhöhungen steckst du hier gut weg, daher doppelter Schritt`
               : suggestion.reason === 'confirm'
-                ? `Obergrenze geschafft – nach Erhöhungen brachen die Wdh. hier zuletzt oft ein, daher erst noch einmal bestätigen`
+                ? (suggestion.why === 'last'
+                  ? `Erster Satz über ${suggestion.high} Wdh., der letzte aber unter ${suggestion.low} – einmal bestätigen, dann geht das Gewicht hoch`
+                  : `Erster Satz über ${suggestion.high} Wdh. – nach Erhöhungen brach er hier zuletzt oft ein, daher einmal bestätigen`)
               : suggestion.reason === 'up'
-                ? `Alle Sätze bei ${suggestion.high} Wdh. – Zeit für mehr Gewicht`
+                ? `Erster Satz über ${suggestion.high} Wdh. – Zeit für mehr Gewicht`
                 : suggestion.reason === 'below'
                   ? `Noch unter ${suggestion.low} Wdh. – Gewicht halten`
-                  : `Ziel ${suggestion.low}–${suggestion.high} noch nicht voll – Gewicht halten`
+                  : `Gewicht halten – ab ${suggestion.high + 1} Wdh. im ersten Satz geht es hoch`
             }</div>
-            ${targets.some(t => t.reps !== '') ? `<div class="sugg-detail" style="font-style:normal;color:var(--text)">Ziel heute: ${esc(num(suggestion.weight))} kg × ${targets.map(t => t.reps).join(' · ')} Wdh.</div>` : ''}` : ''}
+            ${targets.some(t => t.reps !== '') ? `<div class="sugg-detail" style="font-style:normal;color:var(--text)">Ziel heute: ${esc(num(suggestion.weight))} kg × ${targets.map(t => t.reps + (t.plus && t.reps !== '' ? '+' : '')).join(' · ')} Wdh.</div>
+            ${targets.some(t => t.plus && t.reps !== '') ? `<div class="sugg-detail">„+“ = mindestens, gern mehr</div>` : ''}` : ''}` : ''}
           </div>
         `;
       }
@@ -3968,12 +3989,15 @@ function parseRepRange(repsStr) {
 
 // ── LERNENDE STEIGERUNG ───────────────────────────────────────
 // Die App wertet aus, wie du bei einer Übung auf Gewichtserhöhungen
-// reagierst (letzte 4 Erhöhungen, gemessen am aktuellen Zielbereich):
-//   'careful' – mind. die Hälfte der Erhöhungen ließ die Wdh. unter die
-//               Untergrenze fallen → erst erhöhen, wenn die Obergrenze in
-//               ZWEI Einheiten in Folge geschafft wurde
-//   'fast'    – mind. 2 Erhöhungen, alle ohne Einbruch, und dabei trotzdem
-//               die Obergrenze erreicht → doppelter Schritt
+// reagierst (letzte 4 Erhöhungen, gemessen am aktuellen Zielbereich).
+// Bewertet wird nur der ERSTE Satz – beim Training bis zum Muskelversagen
+// fallen die späteren Sätze ohnehin ab, das ist kein Zeichen für zu frühes
+// Erhöhen:
+//   'careful' – mind. die Hälfte der Erhöhungen ließ den ersten Satz unter
+//               die Untergrenze fallen → erst erhöhen, wenn er ZWEI
+//               Einheiten in Folge über der Obergrenze lag
+//   'fast'    – mind. 2 Erhöhungen, alle ohne Einbruch, und der erste Satz
+//               trotzdem gleich über der Obergrenze → doppelter Schritt
 //   'normal'  – sonst (oder zu wenig Daten)
 function topOf(sets) {
   const logged = loggedSets(sets).filter(s => s.weight && s.reps);
@@ -3998,7 +4022,7 @@ function learnProgression(exerciseId, exerciseName, repsRange) {
   for (let i = 1; i < sessions.length; i++) {
     const prev = topOf(sessions[i - 1]), cur = topOf(sessions[i]);
     if (!prev || !cur || !(cur.w > prev.w)) continue;
-    events.push({ fail: cur.reps.some(r => r < low), easy: cur.reps.every(r => r >= high) });
+    events.push({ fail: cur.reps[0] < low, easy: cur.reps[0] > high });
   }
   const recent = events.slice(-4);
   const fails = recent.filter(e => e.fail).length, easies = recent.filter(e => e.easy).length;
@@ -4012,33 +4036,51 @@ function learnProgression(exerciseId, exerciseName, repsRange) {
 // für eine Übung brauchen (Trainingskarte, Timer)
 function suggestionFor(exerciseId, exerciseName, ex, lastEntry) {
   const profile = learnProgression(exerciseId, exerciseName, ex.reps);
-  const prevSets = profile.mode === 'careful' ? getLastEntriesById(exerciseId, exerciseName, 2)[1] : null;
+  // Einheit davor: zum Bestätigen (zweimal in Folge über der Obergrenze)
+  const prevSets = getLastEntriesById(exerciseId, exerciseName, 2)[1] || null;
   return calcWeightSuggestion(lastEntry, ex.reps, ex.step || 2.5, { profile, prevSets });
 }
 
-// Ziel für jeden einzelnen Satz: { weight, reps }.
+// Ziel für jeden einzelnen Satz: { weight, reps, plus }. Die Ziele sind
+// Mindestwerte – es wird bis zum Muskelversagen trainiert. plus = „nur
+// halten, mehr ist gut“ (Anzeige „9+“); ohne plus = hier soll die Wdh. mehr her.
 //   Gewicht erhöht     → Untergrenze anpeilen
-//   noch bestätigen    → Obergrenze erneut
-//   Gewicht gehalten   → je Satz eine Wdh. mehr als letztes Mal (max. Obergrenze)
+//   noch bestätigen    → erster Satz erneut über der Obergrenze
+//   Gewicht gehalten   → insgesamt EINE Wdh. mehr als letztes Mal (holdTargets)
 function setTargets(lastSets, repsRange, suggestion, count) {
   const { low, high } = parseRepRange(repsRange);
   const lowOk = isNaN(low) ? '' : low;
-  if (!suggestion) return Array.from({ length: count }, () => ({ weight: '', reps: lowOk }));
+  if (!suggestion) return Array.from({ length: count }, () => ({ weight: '', reps: lowOk, plus: false }));
+  if (isNaN(low) || isNaN(high)) return Array.from({ length: count }, () => ({ weight: suggestion.weight, reps: '', plus: false }));
   const increased = suggestion.weight > suggestion.prevWeight;
+  if (increased) return Array.from({ length: count }, () => ({ weight: suggestion.weight, reps: low, plus: true }));
+  const confirm = suggestion.reason === 'confirm';
+  const hold = holdTargets(lastSets, suggestion.prevWeight, low, high, count, !confirm);
+  // Bestätigen: nur der erste Satz zählt (wieder über der Obergrenze), der Rest wird gehalten
+  if (confirm) { hold.reps[0] = high + 1; hold.bump = 0; }
+  return hold.reps.map((reps, s) => ({ weight: suggestion.weight, reps, plus: s !== hold.bump }));
+}
+
+// Gewicht gehalten: Wdh. vom letzten Mal, nur EIN Satz bekommt eine mehr.
+// Vorher bekam jeder Satz +1 – aus 9/8 wurde 10/9, zwei Wdh. auf einmal,
+// das ist kaum zu schaffen. Die zusätzliche Wdh. kommt auf den ersten Satz,
+// der gegenüber dem vorherigen abgefallen ist (9/8 → 9/9); sind alle gleich,
+// auf den ersten Satz (9/9 → 10/9). Ziel ist höchstens Obergrenze + 1 – ab
+// da geht das Gewicht hoch.
+function holdTargets(lastSets, prevWeight, low, high, count, addOne = true) {
   const top = topOf(lastSets);
   const fallback = top && top.reps.length ? Math.min(...top.reps) : low;
-  return Array.from({ length: count }, (_, s) => {
-    let reps;
-    if (isNaN(low) || isNaN(high)) reps = '';
-    else if (increased) reps = low;
-    else if (suggestion.reason === 'confirm') reps = high;
-    else {
-      const ls = lastSets?.[s];
-      const r = ls && parseFloat(ls.weight) === suggestion.prevWeight ? (parseInt(ls.reps, 10) || fallback) : fallback;
-      reps = Math.min(high, Math.max(low, r + 1));
-    }
-    return { weight: suggestion.weight, reps };
+  const cap = high + 1;
+  const reps = Array.from({ length: count }, (_, s) => {
+    const ls = lastSets?.[s];
+    const r = ls && parseFloat(ls.weight) === prevWeight ? (parseInt(ls.reps, 10) || fallback) : fallback;
+    return Math.min(cap, r);
   });
+  if (!addOne) return { reps, bump: -1 };
+  let bump = reps.findIndex((r, s) => s > 0 && r < reps[s - 1]);
+  if (bump < 0) bump = reps.findIndex(r => r < cap);
+  if (bump >= 0) reps[bump]++;
+  return { reps, bump };
 }
 
 function calcWeightSuggestion(lastSets, repsTarget, step, opts = {}) {
@@ -4060,27 +4102,34 @@ function calcWeightSuggestion(lastSets, repsTarget, step, opts = {}) {
   const repsAtTop = topSets.map(s => parseInt(s.reps) || 0);
   if (!repsAtTop.length) return null;
 
-  // Obere Zielgrenze ERREICHT genügt (>=), nicht übertroffen (>).
-  const allReachedTop = repsAtTop.every(r => r >= high);
+  // Erhöht wird, sobald der ERSTE Satz über der Obergrenze liegt (Obergrenze
+  // + 1, bei 6–9 also ab 10). Vorher mussten ALLE Sätze die Obergrenze
+  // erreichen – beim Training bis zum Muskelversagen fällt der zweite Satz
+  // aber fast immer ab, der erste hätte dafür weit über dem Bereich liegen
+  // müssen.
+  const firstBeyond = repsAtTop[0] > high;
+  const lastInRange = repsAtTop[repsAtTop.length - 1] >= low;
   const allBelowLow  = repsAtTop.every(r => r < low);
   // Alle Sätze auf dem Arbeitsgewicht mit RIR erfasst und ≥ 3 in Reserve:
   // Das Gewicht war deutlich zu leicht – dann ein doppelter Schritt.
   const plentyLeft = topSets.every(s => s.rir !== undefined && s.rir >= 3);
+  // Einheit davor auf demselben Gewicht ebenfalls über der Obergrenze?
+  const prev = topOf(opts.prevSets);
+  const confirmed = !!prev && prev.w === maxWeight && prev.reps[0] > high;
 
   const mode = opts.profile?.mode || 'normal';
   const base = { prevWeight: maxWeight, high, low, profile: opts.profile };
 
   // Nur ganze Schritte – halbe Stufen lassen sich am Gerät nicht einstellen.
-  if (allReachedTop && plentyLeft) return { ...base, weight: maxWeight + 2 * inc, reason: 'upfast' };
-  if (allReachedTop && mode === 'careful') {
-    // Erst erhöhen, wenn die Einheit davor auf demselben Gewicht ebenfalls
-    // die Obergrenze geschafft hat
-    const prev = topOf(opts.prevSets);
-    const confirmed = prev && prev.w === maxWeight && prev.reps.every(r => r >= high);
-    if (!confirmed) return { ...base, weight: maxWeight, reason: 'confirm' };
+  if (firstBeyond && plentyLeft) return { ...base, weight: maxWeight + 2 * inc, reason: 'upfast' };
+  // Noch einmal bestätigen, wenn der letzte Satz schon unter dem Bereich lag
+  // oder Erhöhungen hier oft einbrachen – spätestens beim zweiten Mal über
+  // der Obergrenze wird erhöht.
+  if (firstBeyond && !confirmed && (!lastInRange || mode === 'careful')) {
+    return { ...base, weight: maxWeight, reason: 'confirm', why: lastInRange ? 'careful' : 'last' };
   }
-  if (allReachedTop && mode === 'fast') return { ...base, weight: maxWeight + 2 * inc, reason: 'learnfast' };
-  if (allReachedTop) return { ...base, weight: maxWeight + inc, reason: 'up' };
+  if (firstBeyond && mode === 'fast') return { ...base, weight: maxWeight + 2 * inc, reason: 'learnfast' };
+  if (firstBeyond) return { ...base, weight: maxWeight + inc, reason: 'up' };
   if (allBelowLow) return { ...base, weight: maxWeight, reason: 'below' };
   return { ...base, weight: maxWeight, reason: 'hold' };
 }
@@ -5121,9 +5170,9 @@ function showExerciseDetail(exerciseId, exerciseName) {
   const profileText = !profile || profile.events < 2
     ? null
     : profile.mode === 'careful'
-      ? `<b>Vorsichtig steigern.</b> Nach ${profile.fails} von ${profile.events} Erhöhungen fielen die Wdh. unter ${parseRepRange(planEx.reps).low}. Erhöht wird erst, wenn die Obergrenze zweimal in Folge klappt.`
+      ? `<b>Vorsichtig steigern.</b> Nach ${profile.fails} von ${profile.events} Erhöhungen fiel der erste Satz unter ${parseRepRange(planEx.reps).low} Wdh. Erhöht wird erst, wenn er zweimal in Folge über der Obergrenze liegt.`
     : profile.mode === 'fast'
-      ? `<b>Zügig steigern.</b> ${profile.easies} von ${profile.events} Erhöhungen hast du direkt mit der Obergrenze geschafft – daher doppelte Schritte.`
+      ? `<b>Zügig steigern.</b> Nach ${profile.easies} von ${profile.events} Erhöhungen lag der erste Satz direkt wieder über der Obergrenze – daher doppelte Schritte.`
       : `<b>Normal steigern.</b> Die letzten ${profile.events} Erhöhungen liefen unauffällig.`;
   const lp = planEx ? learnPause(exerciseId, exerciseName, planEx) : null;
 
