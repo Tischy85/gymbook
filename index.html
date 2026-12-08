@@ -223,6 +223,7 @@
   .ex-detail-meta { font-family: var(--mono); font-size: 12px; color: var(--muted2); padding: 2px 0 6px; }
   .pause-tip { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); background: var(--bg3); border-radius: 8px; padding: 8px 10px; margin: 2px 0 8px; line-height: 1.4; }
   .pause-tip b { color: var(--text); }
+  .timer-tip { font-size: 13px; text-align: left; margin: 10px 0 4px; }
   .quick-btns { display: flex; flex-direction: column; gap: 3px; }
   .quick-btns button { background: var(--bg3); border: none; color: var(--accent); font-family: var(--mono); font-size: 17px; font-weight: 600; width: 42px; height: 38px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.1s; line-height: 1; padding: 0; }
   .quick-btns button:active { transform: scale(0.92); background: var(--accent-dim2); }
@@ -643,6 +644,7 @@
       <div id="timer-time">0:00</div>
     </div>
     <div id="timer-rir"></div>
+    <div id="timer-pause-tip"></div>
     <div id="timer-next-info" style="display:none">
       <div id="timer-next-label"></div>
       <div id="timer-next-inputs" style="display:flex;gap:8px;justify-content:center;margin-top:6px"></div>
@@ -4169,11 +4171,13 @@ function parsePause(pauseStr) {
 }
 
 // ── PAUSENZEITEN ──────────────────────────────────────────────
-// Empfehlung nach Übungstyp: schwere Grundübungen mit wenigen Wdh. brauchen
-// länger als Isolation mit vielen Wdh. Darauf baut das Lernen auf: Halten die
-// Wdh. über die Sätze, darf die Pause kürzer werden; brechen sie trotz
-// eingehaltener Pause ein, länger. Die App schlägt nur vor – geändert wird
-// die Pause erst, wenn der Nutzer "Übernehmen" tippt.
+// Empfehlung nach Übungstyp, ausgelegt auf Training bis zum Muskelversagen:
+// Studien zeigen mehr Wdh. in den Folgesätzen mit 2–3 Min. Pause – auch bei
+// Isolationsübungen – und keinen Nachteil langer Pausen fürs Wachstum.
+// Deshalb schlägt die App nur noch LÄNGERE Pausen vor: bis zur Empfehlung,
+// und darüber hinaus, wenn die Wdh. trotz eingehaltener Pause stark
+// einbrechen. Kürzer wird nie vorgeschlagen. Geändert wird die Pause erst,
+// wenn der Nutzer zustimmt („OK“ im Timer oder „Übernehmen“ in der Karte).
 // Geschätzte Dauer eines Satzes aus seinen Wiederholungen: Einstellen und
 // Greifen + Zeit pro Wdh.; einseitig beide Seiten nacheinander plus Wechsel.
 // 6 Wdh. ≈ 31 s, 15 Wdh. ≈ 63 s, einarmig 12/12 ≈ 99 s.
@@ -4188,7 +4192,6 @@ function estimateSetSec(set, uni) {
 }
 const COMPOUND_RE = /presse|drücken|druecken|ruder|latzug|klimmz|kniebeuge|hackenschmidt|kreuzheben|dips|ausfallschritt/i;
 const ISOLATION_RE = /fly|curl|seitheben|strecker|beuger|kickback|trizeps|bizeps|pull-?through|facepull/i;
-const SMALL_RE = /waden|abdukt|addukt|crunch|sit-?up|beinheben/i;
 
 function formatPause(sec) {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -4201,13 +4204,12 @@ function recommendedPause(ex, name) {
   const low = parseRepRange(ex.reps || '').low;
   const lo = isNaN(low) ? 10 : low;
   const cat = muscleCategory(ex.id, n, ex.muscle);
-  if (SMALL_RE.test(n) || cat === 'bauch') return 60;
   if (COMPOUND_RE.test(n) && !ISOLATION_RE.test(n)) {
-    // Beine belasten den ganzen Körper stärker → jeweils eine Stufe länger
-    if (cat === 'beine') return lo <= 6 ? 180 : lo <= 8 ? 150 : 120;
-    return lo <= 5 ? 150 : lo <= 8 ? 120 : 90;
+    // Beine belasten den ganzen Körper stärker → eine Stufe länger
+    if (cat === 'beine') return 180;
+    return lo <= 5 ? 180 : 150;
   }
-  return lo <= 8 ? 90 : lo <= 11 ? 75 : 60;
+  return 120;   // Isolation, kleine Muskeln, Bauch
 }
 
 // Mittlerer Rückgang der Wdh. pro Satz bei gleichem Gewicht wie im ersten
@@ -4221,8 +4223,8 @@ function repDrop(sets) {
 }
 
 // { planned, rec, actual, drop, tip, reason } – reason:
-//   'hold' – Wdh. halten stabil → kürzer   'drop' – brechen ein → länger
-//   'type' – Plan weicht stark von der Empfehlung ab, Daten sprechen nicht dagegen
+//   'drop' – Wdh. brechen trotz eingehaltener Pause ein → länger
+//   'type' – Planpause liegt unter der Empfehlung für den Übungstyp
 // actual = tatsächlich gemessene Pause (Schnitt), sofern vorhanden
 function learnPause(exerciseId, exerciseName, ex) {
   const planned = parsePause(ex.pause);
@@ -4243,19 +4245,14 @@ function learnPause(exerciseId, exerciseName, ex) {
     .filter(e => !Number.isFinite(e.rest) || e.rest <= planned + 45)
     .map(e => repDrop(e.sets)).filter(d => d !== null);
   const out = { planned, rec, actual, drop: null, tip: null, reason: null };
-  const floor = Math.max(45, rec - 30), ceil = rec + 60;
+  const ceil = rec + 60;
   if (drops.length >= 3) out.drop = Math.round(avg(drops) * 10) / 10;
   const d = out.drop;
-  if (d !== null && d <= 0.5 && planned > floor) {
-    // Über der Empfehlung: direkt dorthin; darunter vorsichtig in 30-s-Schritten
-    out.tip = planned > rec ? rec : Math.max(floor, roundPause(planned - 30));
-    out.reason = 'hold';
-  } else if (d !== null && d >= 2 && planned < ceil && (actual === null || actual <= planned + 30)) {
-    out.tip = Math.min(ceil, roundPause(planned + 30));
+  if (d !== null && d >= 2 && planned < ceil && (actual === null || actual <= planned + 30)) {
+    // Mindestens auf die Empfehlung, sonst in 30-s-Schritten weiter
+    out.tip = Math.min(ceil, Math.max(rec, roundPause(planned + 30)));
     out.reason = 'drop';
-  } else if ((planned - rec >= 45 && (d === null || d < 2)) || (rec - planned >= 45 && (d === null || d > 0.5))) {
-    // Daten unauffällig oder zu wenige: Richtung Empfehlung, sofern die
-    // Daten nicht dagegen sprechen
+  } else if (rec - planned >= 15) {
     out.tip = rec;
     out.reason = 'type';
   }
@@ -4300,9 +4297,52 @@ function applyPauseTip(ei, sec) {
 }
 
 function pauseTipText(lp) {
-  return lp.reason === 'hold' ? 'deine Wdh. halten über alle Sätze'
-       : lp.reason === 'drop' ? `deine Wdh. fallen pro Satz um ${num(lp.drop)}`
+  return lp.reason === 'drop' ? `deine Wdh. fallen pro Satz um ${num(lp.drop)}`
        : 'empfohlen für diesen Übungstyp';
+}
+
+// Pausen-Vorschlag direkt im Timer – dort schaut man in der Pause ohnehin
+// hin, der Umweg über den Plan-Editor entfällt. „OK“ übernimmt ihn in den
+// Plan und verlängert die laufende Pause gleich mit; „Nein“ blendet ihn aus,
+// bis die App etwas anderes vorschlägt.
+const PAUSE_TIP_DISMISSED_STORE = 'gymbook_pauseTipDismissed';   // nur dieses Gerät
+
+function renderTimerPauseTip(ei, show) {
+  const el = document.getElementById('timer-pause-tip');
+  el.innerHTML = '';
+  const day = curDay(), ex = day.exercises[ei];
+  // Nicht bei getauschten Übungen (Pause gehört zur Original-Übung) und
+  // Supersätzen (dort gilt die längere Pause beider Übungen)
+  if (!show || !ex || swappedExercises[ei] || supersetInfo(day, ei)) return;
+  const id = ex.id || slugify(ex.name);
+  const lp = learnPause(id, ex.name, ex);
+  if (!lp?.tip) return;
+  let dismissed = {};
+  try { dismissed = JSON.parse(localStorage.getItem(PAUSE_TIP_DISMISSED_STORE) || '{}'); } catch(e) {}
+  if (dismissed[id] === lp.tip) return;
+  el.innerHTML = `<div class="pause-tip timer-tip">
+    <span>⏱ <b>Pause ${formatPause(lp.tip)}</b> statt ${formatPause(lp.planned)} – ${pauseTipText(lp)}</span>
+    <span style="display:flex;gap:6px">
+      <button class="swap-btn" onclick="dismissTimerPauseTip(${jsArg(id)}, ${lp.tip})">Nein</button>
+      <button class="swap-btn active" onclick="acceptTimerPauseTip(${ei}, ${lp.tip}, ${lp.planned})">OK</button>
+    </span>
+  </div>`;
+}
+
+function acceptTimerPauseTip(ei, sec, planned) {
+  applyPauseTip(ei, sec);
+  if (timerStartTime) adjustTimer(sec - planned);   // laufende Pause gleich anpassen
+  document.getElementById('timer-pause-tip').innerHTML =
+    `<div class="pause-tip timer-tip"><span>✓ Pause ${formatPause(sec)} übernommen – gilt ab sofort</span></div>`;
+}
+
+function dismissTimerPauseTip(id, sec) {
+  try {
+    const dismissed = JSON.parse(localStorage.getItem(PAUSE_TIP_DISMISSED_STORE) || '{}');
+    dismissed[id] = sec;
+    localStorage.setItem(PAUSE_TIP_DISMISSED_STORE, JSON.stringify(dismissed));
+  } catch(e) {}
+  document.getElementById('timer-pause-tip').innerHTML = '';
 }
 
 function getRemainingSeconds() {
@@ -4328,6 +4368,7 @@ async function startTimer(seconds, exerciseName, ei, s, label) {
   document.getElementById('timer-progress').style.stroke = 'var(--accent)';
 
   renderRirPicker(ei, s);
+  renderTimerPauseTip(ei, !label);   // nicht beim kurzen Supersatz-Wechsel
   // Show next set/exercise info
   showTimerNextInfo(ei, s);
 
@@ -5220,7 +5261,7 @@ function showExerciseDetail(exerciseId, exerciseName) {
       <div style="grid-column:1/-1;background:var(--bg3);border-radius:8px;padding:12px;font-size:13px;line-height:1.5">
         <div style="font-size:12px;color:var(--muted);margin-bottom:3px">Satzpause</div>
         Im Plan <b>${formatPause(lp.planned)}</b> · empfohlen ${formatPause(lp.rec)}${lp.actual ? ` · gemessen ⌀ ${formatPause(lp.actual)}` : ''}
-        ${lp.tip ? `<div style="margin-top:4px"><b>Tipp: ${formatPause(lp.tip)}</b> – ${pauseTipText(lp)}. Übernehmen kannst du ihn im Training direkt in der Übungskarte.</div>` : ''}
+        ${lp.tip ? `<div style="margin-top:4px"><b>Tipp: ${formatPause(lp.tip)}</b> – ${pauseTipText(lp)}. Übernehmen kannst du ihn im Training mit „OK“ im Pausentimer oder in der Übungskarte.</div>` : ''}
       </div>` : ''}
       ${stagnation ? `
       <div style="grid-column:1/-1;background:color-mix(in srgb, var(--legs) 12%, transparent);border-radius:8px;padding:12px;font-size:13px;line-height:1.5">
@@ -6432,12 +6473,12 @@ function adjustTimer(delta) {
     timerPausedAt = Math.max(0, timerPausedAt + delta);
     timerTotal = Math.max(timerTotal, timerPausedAt);
   } else {
-    // +delta means more time: move startTime earlier so elapsed is less
-    timerStartTime += delta * 1000;
-    // Don't let startTime be in the future
-    if (timerStartTime > Date.now()) timerStartTime = Date.now();
-    const remaining = getRemainingSeconds();
-    if (remaining > timerTotal) timerTotal = remaining;
+    // Gesamtdauer ändern statt den Startzeitpunkt zu verschieben – der durfte
+    // nicht in der Zukunft liegen, deshalb wirkte „+30s“ direkt nach dem
+    // Abhaken nicht (die Pause ließ sich nur um die schon vergangene Zeit
+    // verlängern)
+    const elapsed = (Date.now() - timerStartTime) / 1000;
+    timerTotal = Math.max(elapsed, timerTotal + delta);
   }
   updateTimerDisplay();
 }
